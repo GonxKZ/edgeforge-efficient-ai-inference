@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from pydantic import ValidationError
 
 from edgeforge import serde
 from edgeforge.contracts.arrays import Json
@@ -41,13 +40,22 @@ def test_a_policy_is_read_from_toml(tmp_path: Path) -> None:
     [(POLICY + "aceptable = 0.5\n", r"suites\.0\.aceptable"), ("margin = 1\n" + POLICY, "does not have: margin")],
 )
 def test_a_key_that_nobody_reads_is_an_error(tmp_path: Path, text: str, where: str) -> None:
-    with pytest.raises(serde.UnknownField, match=where):
+    with pytest.raises(serde.Unreadable, match=where):
         serde.load_toml(GatePolicy, written(tmp_path, text))
 
 
-def test_a_value_of_another_type_is_an_error(tmp_path: Path) -> None:
-    with pytest.raises(ValidationError, match="minimum_sqnr_db"):
-        serde.load_toml(GatePolicy, written(tmp_path, POLICY.replace("20.0", '"20"')))
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        (POLICY.replace("20.0", '"20"'), "minimum_sqnr_db: Input should be a valid number"),
+        (POLICY.replace("acceptable = 0.05", ""), r"suites\.0\.acceptable: Field required"),
+        (POLICY.replace("20.0", "2026-12-28"), "date"),
+        (POLICY.replace("20.0", ""), "line 3"),
+    ],
+)
+def test_the_message_says_which_file_and_which_key(tmp_path: Path, text: str, where: str) -> None:
+    with pytest.raises(serde.Unreadable, match=rf"file\.toml: .*{where}"):
+        serde.load_toml(GatePolicy, written(tmp_path, text))
 
 
 def test_defaults_are_filled_and_written() -> None:

@@ -1,0 +1,84 @@
+"""Checkpoints and artifacts live in folders named after their hash; opening one checks every byte."""
+
+import hashlib
+import re
+import shutil
+from dataclasses import replace
+from pathlib import Path
+from uuid import uuid4
+
+from edgeforge import serde
+from edgeforge.contracts.artifact import Artifact, Checkpoint, FileRecord
+
+SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+class CorruptFile(Exception):
+    """What is stored is not what its name or its manifest say. Without the folder, it is built again."""
+
+
+def place(store: Path, sha256: str) -> Path:
+    """Return the folder of an item. Anything that is not a hash could be the way to another place."""
+    if not SHA256.fullmatch(sha256):
+        raise ValueError(f"'{sha256}' is not a SHA-256")
+    return store / sha256
+
+
+def record(root: Path, path: str) -> FileRecord:
+    with (root / path).open("rb") as stream:
+        return FileRecord(path, (root / path).stat().st_size, hashlib.file_digest(stream, "sha256").hexdigest())
+
+
+def keep[T: (Artifact, Checkpoint)](item: T, store: Path) -> T:
+    """Copy a finished folder into the store, atomically, and return the item that points to its new place."""
+    target = place(store, item.sha256)
+    if not target.exists():
+        partial = store / f".{uuid4().hex}"
+        try:
+            for known in item.files:
+                (partial / known.path).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item.root / known.path, partial / known.path)
+            (partial / "manifest.json").write_bytes(serde.dumps(replace(item, root=Path())))
+            partial.rename(target)
+        except OSError:
+            if not target.exists():  # if it does, another process has just kept the same
+                raise
+        finally:
+            shutil.rmtree(partial, ignore_errors=True)
+    return replace(item, root=target)
+
+
+def remember[T: (Artifact, Checkpoint)](store: Path, key: str, item: T) -> T:
+    """Note that this way of building gave that item, so that the next run does not build it again."""
+    notes = store / "keys"
+    notes.mkdir(parents=True, exist_ok=True)
+    partial = notes / f".{uuid4().hex}"
+    partial.write_text(item.sha256, encoding="utf-8")
+    partial.rename(notes / key)
+    return item
+
+
+def recall[T: (Artifact, Checkpoint)](store: Path, key: str, kind: type[T]) -> T | None:
+    note = store / "keys" / key
+    if not note.exists():
+        return None
+    root = place(store, note.read_text(encoding="utf-8"))
+    return _open(kind, root) if root.exists() else None  # somebody deleted the item and left the note
+
+
+def _open[T: (Artifact, Checkpoint)](kind: type[T], root: Path) -> T:
+    item = serde.loads(kind, (root / "manifest.json").read_bytes())
+    for known in item.files:
+        if not (root / known.path).is_file() or record(root, known.path) != known:
+            raise CorruptFile(f"{known.path} does not match its hash; delete {root} to build it again")
+    if SHA256.fullmatch(root.name) and item.sha256 != root.name:
+        raise CorruptFile(f"the manifest does not match the name of its folder; delete {root} to build it again")
+    return replace(item, root=root)
+
+
+def open_artifact(root: Path) -> Artifact:
+    return _open(Artifact, root)
+
+
+def open_checkpoint(root: Path) -> Checkpoint:
+    return _open(Checkpoint, root)

@@ -7,13 +7,13 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from edgeforge.contracts.arrays import Json
 
 
-class UnknownField(ValueError):
-    """The document has keys that nobody reads."""
+class Unreadable(ValueError):
+    """The document has a key that nobody reads, or a value that does not fit. The message says where."""
 
 
 def dumps(value: object, *, indent: int | None = 2) -> bytes:
@@ -22,11 +22,15 @@ def dumps(value: object, *, indent: int | None = 2) -> bytes:
 
 def loads[T](kind: type[T], document: bytes) -> T:
     adapter = TypeAdapter(kind)
-    value = adapter.validate_json(document, strict=True)
+    try:
+        value = adapter.validate_json(document, strict=True)
+    except ValidationError as error:
+        found = [f"{'.'.join(map(str, e['loc'])) or kind.__name__}: {e['msg']}" for e in error.errors()]
+        raise Unreadable("; ".join(found)) from error
     raw = cast(Json, json.loads(document))
     clean = cast(Json, json.loads(adapter.dump_json(value)))
     if extra := sorted(_unknown(raw, clean, "")):
-        raise UnknownField(f"{kind.__name__} does not have: {', '.join(extra)}")
+        raise Unreadable(f"{kind.__name__} does not have: {', '.join(extra)}")
     return value
 
 
@@ -44,7 +48,10 @@ def fingerprint(value: object) -> str:
 
 
 def load_toml[T](kind: type[T], path: Path) -> T:
-    return rebuild(kind, cast(Json, tomllib.loads(path.read_text(encoding="utf-8"))))
+    try:
+        return rebuild(kind, cast(Json, tomllib.loads(path.read_text(encoding="utf-8"))))
+    except (TypeError, ValueError) as error:  # TypeError: a date without quotes, which JSON does not have
+        raise Unreadable(f"{path}: {error}") from error
 
 
 def _unknown(raw: Json, clean: Json, where: str) -> Iterator[str]:
