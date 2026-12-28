@@ -107,6 +107,15 @@ licences: ## Licences that nobody has read, among what `make setup` installs
 	$(BOX) $(TRIVY) --config .github/trivy.yaml rootfs --quiet --scanners license --exit-code 1 .venv
 
 .PHONY: workflows
-workflows: ## Mistakes and wide permissions in the workflows
+workflows: ## Mistakes and wide permissions in the workflows, and mistakes in the Dockerfile
 	$(OFFLINE) $(ACTIONLINT) -color
 	$(TOOLS) zizmor --offline .github
+	$(OFFLINE) $(HADOLINT) hadolint Dockerfile
+
+.PHONY: image
+image: ## Build the image, use it without network or privileges, and look for faults that already have a fix
+	$(RUN) pytest -m integration tests/test_image.py
+	mkdir -p build
+	docker save --output build/image.tar edgeforge
+	$(BOX) $(TRIVY) image --quiet --scanners vuln,secret --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 \
+		--ignorefile .github/trivyignore.yaml --input build/image.tar
