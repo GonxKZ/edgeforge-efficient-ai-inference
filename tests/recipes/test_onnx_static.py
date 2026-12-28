@@ -45,7 +45,8 @@ def decibels(artifact: Artifact, answer: str, *, optimize: bool = True) -> float
     with np.load(artifact.root / "reference.npz", allow_pickle=False) as stored:
         right = np.asarray(stored[f"{answer}.logits"], np.float64)
         got = Native(artifact.root / "main.onnx", optimize=optimize).run({"image": stored["input.image"]})["logits"]
-    return 10 * float(np.log10((right**2).sum() / ((right - np.asarray(got, np.float64)) ** 2).sum()))
+    noise = float(((right - np.asarray(got, np.float64)) ** 2).sum())
+    return 10 * float(np.log10((right**2).sum() / noise)) if noise else float("inf")  # equal on some processors
 
 
 def test_the_file_answers_what_the_simulator_says(checkpoint: Checkpoint, plain: Artifact, tmp_path: Path) -> None:
