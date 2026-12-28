@@ -1,13 +1,19 @@
 """What several tests share."""
 
+import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
+import edgeforge.engines
 from edgeforge.contracts.artifact import Checkpoint
 from edgeforge.registry import family
 from edgeforge.settings import Folders
 from edgeforge.store import weights
+from edgeforge.worker import client
+
+FAKES = Path(__file__).parent / "fakes"
 
 
 @pytest.fixture(autouse=True)
@@ -23,3 +29,14 @@ def untrained(tmp_path: Path) -> Checkpoint:
     """The smallest network, with the weights of its seed."""
     module = family("synthetic").network().build("tiny", seed=3)
     return weights.save(module, "synthetic", "tiny", tmp_path / "untrained")
+
+
+@pytest.fixture
+def fake_engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The engines of `fakes/engines`, for this process and for the workers that it starts."""
+    monkeypatch.setattr(edgeforge.engines, "__path__", [*edgeforge.engines.__path__, str(FAKES / "engines")])
+    monkeypatch.setattr(client, "COMMAND", (sys.executable, "-P", str(FAKES / "worker.py")))
+    known = set(sys.modules)
+    yield
+    for name in [name for name in set(sys.modules) - known if name.startswith("edgeforge.engines.")]:
+        del sys.modules[name]

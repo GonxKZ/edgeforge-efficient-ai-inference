@@ -99,6 +99,12 @@ class GatePolicy:
     alpha: float = 0.05
     power: float = 0.8
 
+    def __post_init__(self) -> None:
+        if not self.suites or len({suite.suite for suite in self.suites}) < len(self.suites):
+            raise ValueError("a policy names at least one suite, and none twice")
+        if not (0 < self.alpha < 0.5 and 0 < self.power < 1):
+            raise ValueError("alpha goes from 0 to 0.5, and power from 0 to 1")
+
 
 @dataclass(frozen=True, slots=True)
 class CheckResult:
