@@ -202,6 +202,18 @@ def test_a_family_does_not_open_the_test_split_without_the_key(workshop: Worksho
         family.evaluate("invented", lambda inputs: inputs, Split.VALIDATION, batch_size=8)
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("name", FAMILIES)
+def test_a_reduced_training_learns_something(name: str) -> None:
+    """Few steps with the made-up sample: enough to see the loss go down, and to say nothing else."""
+    family = registry.family(name)
+    network, preset = family.network(), next(iter(family.info.presets))
+    budget = replace(network.budget(preset), steps=60, batch_size=16)
+    record = fit(family, network.build(preset, seed=0), budget, seed=0, device="cpu")
+    curve = [loss for _, loss in record.loss_curve]
+    assert np.mean(curve[-5:]) < np.mean(curve[:5])
+
+
 # Recipes
 
 
