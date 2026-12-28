@@ -116,6 +116,7 @@ Va en `src/edgeforge/recipes/`. Recibe unos pesos y escribe el archivo de un mot
 4. `declared` es lo que el motor tiene que calcular, y con eso se configura.
 5. Si cuantiza, guarda las escalas en `quantization.npz` y añade a `reference.npz` lo que PyTorch contesta con ellas. Sin eso no se puede saber si un motor acierta.
 6. La misma petición tiene que dar el mismo archivo, byte a byte, y sin rutas del equipo dentro.
+7. En un archivo INT8 de ONNX, cada peso lleva su propio punto cero, que es el entero que representa al 0, como hace `src/edgeforge/quantize/qdq.py`. Si dos capas comparten uno, ONNX Runtime no abre el archivo en un procesador sin VNNI.
 
 ### Una transformación
 
