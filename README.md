@@ -11,7 +11,7 @@ Aligerar un modelo suele fallar en silencio de dos maneras, y EdgeForge vigila l
 
 ## Pruébalo
 
-Hace falta Linux en un procesador x86-64, [uv](https://docs.astral.sh/uv/) y un compilador de C++20 (`g++` o `clang++`). No hace falta tarjeta gráfica ni descargar datos: el ejemplo entrena una red diminuta con imágenes inventadas. La instalación ocupa unos 2 GB, casi todo PyTorch y los motores. En las máquinas de GitHub que comprueban cada cambio, instalarlo tarda unos 20 segundos y el ejemplo, menos de 10.
+Hace falta Linux en un procesador x86-64, [uv](https://docs.astral.sh/uv/) y un compilador de C++20 (`g++` o `clang++`). No hace falta tarjeta gráfica ni descargar datos: el ejemplo entrena una red diminuta con imágenes inventadas. La instalación ocupa unos 2 GB, casi todo PyTorch y los motores. En las máquinas de GitHub que comprueban cada cambio, instalarlo tarda unos 30 segundos y el ejemplo, menos de 10.
 
 ```sh
 git clone https://github.com/GonxKZ/edgeforge-efficient-ai-inference.git

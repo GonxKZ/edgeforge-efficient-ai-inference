@@ -34,7 +34,7 @@ Los datos, el almacén y los resultados van a `.edgeforge/` y `results/`, dentro
 | `make image` | la imagen: se construye, contesta sin red ni privilegios y no trae fallos graves con arreglo | cada PR |
 | `make integration` | un entrenamiento reducido de cada familia y la imagen | cada noche, y si cambian `Dockerfile`, `uv.lock` o `native/` |
 
-Un PR solo se puede fusionar cuando pasa `required`, el último trabajo de `.github/workflows/ci.yml`, que depende de todos los demás.
+Un PR no se fusiona hasta que pasa `required`, el último trabajo de `.github/workflows/ci.yml`, que depende de todos los demás.
 
 ### Pruebas
 
