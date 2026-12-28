@@ -1,5 +1,6 @@
 """Every TOML file of the repository is read by somebody, and what it names is there."""
 
+import re
 import subprocess
 import tomllib
 from pathlib import Path
@@ -53,6 +54,13 @@ def test_a_policy_says_what_can_be_lost(path: Path) -> None:
     assert all(0 < suite.equivalent <= suite.acceptable for suite in policy.suites)
     if policy.family in registry.catalogue(PluginKind.FAMILY):
         assert {suite.suite for suite in policy.suites} <= {s.name for s in registry.family(policy.family).info.suites}
+
+
+def test_everything_is_installed_with_the_same_uv() -> None:
+    """Dependabot raises the one of the image and does not see those of the workflows."""
+    files = (ROOT / "Dockerfile", *(ROOT / ".github/workflows").glob("*.yml"))
+    said = re.compile(r'(?:astral-sh/uv:|UV_VERSION: "|version: ")([\d.]+)')
+    assert len({version for path in files for version in said.findall(path.read_text(encoding="utf-8"))}) == 1
 
 
 def test_the_margins_were_fixed_before_any_result() -> None:
