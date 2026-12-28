@@ -250,7 +250,8 @@ def run_experiment(
     """Run every cell and return the folder with the records. `edgeforge.experiment.report` reads them."""
     run = Run(spec, policy, folders, device)
     check(run)
-    folders.store.mkdir(parents=True, exist_ok=True)
+    for folder in (folders.store, run.target):  # if they cannot be written, it is known before training
+        folder.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="work-", dir=folders.store) as workdir:
         bench = Bench(folders.store, Path(workdir), device, run.target / "training")
         found = [item for seed in spec.seeds for variant in spec.variants for item in items(run, bench, variant, seed)]

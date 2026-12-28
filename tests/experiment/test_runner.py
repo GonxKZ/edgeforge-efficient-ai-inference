@@ -288,6 +288,21 @@ def test_what_cannot_be_answered_is_refused_before_training(
     assert not folders.results.exists()
 
 
+def test_results_that_cannot_be_written_are_known_before_training(
+    folders: Folders, spec: ExperimentSpec, policy: GatePolicy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built: list[str] = []
+
+    def made(_: object, variant: VariantSpec, seed: int) -> None:
+        built.append(f"{variant.name}, seed {seed}")
+
+    monkeypatch.setattr(build, "made", made)
+    folders.results.write_text("a file with the name of the folder: nobody can write inside, not even root")
+    with pytest.raises(OSError, match=folders.results.name):
+        run_experiment(spec, policy, folders)
+    assert not built
+
+
 def test_training_on_a_card_that_is_not_there_is_refused(
     folders: Folders, spec: ExperimentSpec, policy: GatePolicy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
