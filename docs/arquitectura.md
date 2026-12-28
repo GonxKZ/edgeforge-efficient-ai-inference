@@ -4,9 +4,9 @@ EdgeForge es un solo paquete de Python, `edgeforge`, con un módulo en C++20 par
 
 ## Qué pasa al comparar
 
-![Módulos de EdgeForge y cómo se llaman entre ellos](diagramas/modulos.svg)
+![Módulos de EdgeForge y el camino principal entre ellos](diagramas/modulos.svg)
 
-El diagrama deja fuera `contracts`, que importan todos, y los archivos sueltos de la raíz del paquete. `edgeforge compare` hace esto:
+El diagrama enseña el camino principal. No dibuja `contracts`, que importan todos, ni los archivos sueltos de la raíz del paquete, ni los usos menores: las transformaciones, por ejemplo, también abren y guardan pesos con `store`. `edgeforge compare` hace esto:
 
 1. **Lee dos archivos TOML**, el experimento y los márgenes. Una clave que nadie espera es un error, igual que un nombre que no existe, y se sabe antes de entrenar.
 2. **Consigue los pesos** de cada red: los descarga o los entrena, una vez para cada semilla.

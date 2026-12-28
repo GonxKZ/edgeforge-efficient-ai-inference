@@ -78,7 +78,7 @@ Los márgenes de las tres familias de verdad están escritos en [`configs/qualit
 
 ## Cómo está hecho
 
-![Módulos de EdgeForge y cómo se llaman entre ellos](docs/diagramas/modulos.svg)
+![Módulos de EdgeForge y el camino principal entre ellos](docs/diagramas/modulos.svg)
 
 Cada motor, familia de modelos, técnica y formato es una carpeta que el programa descubre sola. Cada archivo se abre en su propio proceso: si un motor se cae, esa fila queda como `crashed` y las demás siguen.
 
