@@ -1,0 +1,100 @@
+"""Turn the records of an experiment into a table. It computes nothing that the records do not hold."""
+
+from collections.abc import Mapping
+from pathlib import Path
+
+from edgeforge import results
+from edgeforge.contracts.engine import CellRecord, CellSpec, Outcome
+from edgeforge.contracts.experiment import ExperimentSpec
+from edgeforge.contracts.quality import GateDecision
+
+HEADER = ("Variant", "Seed", "Engine", "What ran", "SQNR (dB)", "Loss", "Loss against its control", "Verdict")
+LONGEST = 300  # of a message in the table; the records keep it whole
+
+
+def exit_code(folder: Path) -> int:
+    """0 if every variant is accepted, 1 if any is rejected and 2 if any lacks proof: also if it did not run."""
+    spec = results.load(folder, "experiment", ExperimentSpec)[0]
+    found = {d.cell.key: d.exit_code for d in results.load(folder, "decisions", GateDecision) if _by(d, spec)}
+    asked = {variant.name for variant in spec.variants} - {spec.reference}
+    cells = [record.cell for record in results.load(folder, "cells", CellRecord)]
+    codes = {found.get(cell.key, 2) for cell in cells if cell.variant in asked}
+    return 1 if 1 in codes else max(codes, default=2)
+
+
+def _by(decision: GateDecision, spec: ExperimentSpec) -> bool:
+    return decision.against.variant == spec.reference
+
+
+def markdown(folder: Path) -> str:
+    spec = results.load(folder, "experiment", ExperimentSpec)[0]
+    decisions = results.load(folder, "decisions", GateDecision)
+    cells = results.load(folder, "cells", CellRecord)
+    found: dict[str, dict[str, GateDecision]] = {}
+    for decision in decisions:
+        found.setdefault(decision.cell.key, {})[decision.against.variant] = decision
+    rows = [_row(cell, found.get(cell.cell.key, {}), spec.reference) for cell in cells]
+    table = "\n".join(f"| {' | '.join(row)} |" for row in (HEADER, ["---"] * len(HEADER), *rows))
+    parts = [f"# {spec.name}", f"Question: {spec.question}", table, *_notes(spec, cells, decisions[:1])]
+    return "\n\n".join(parts) + "\n"
+
+
+def _notes(spec: ExperimentSpec, cells: tuple[CellRecord, ...], first: tuple[GateDecision, ...]) -> list[str]:
+    losses = [
+        f"Loss: what is lost in `{check.name}` over {check.n} examples, with its {check.loss.confidence:.0%} interval. "
+        f"A variant is accepted if the upper end stays below {check.margin:g}, and rejected if the lower end is above."
+        for decision in first
+        for check in decision.checks
+    ]
+    notes = [f"Answers from the {spec.split.value} split.", *losses]
+    if spec.limit is not None:
+        notes.append(f"Reduced: {spec.limit} examples per suite.")
+    if any(label.startswith("sample:") for cell in cells for label in cell.provenance.data.values()):
+        notes.append("Made-up sample data: these numbers only show that the program works.")
+    return notes
+
+
+def _engine(cell: CellSpec) -> str:
+    device, options = cell.target.device, cell.target.engine.parameters
+    if cell.target.engine.name == "simulated":
+        return "simulated"
+    asked = "".join(f", {name}={value}" for name, value in options.items())
+    many = "s" if device.threads > 1 else ""
+    return f"{cell.target.engine.name} ({device.kind}, {device.threads} thread{many}{asked})"
+
+
+def _loss(decision: GateDecision | None) -> str:
+    if decision is None:
+        return "-"
+    several = len(decision.checks) > 1
+    return ", ".join(
+        f"{check.name} " * several + f"{check.loss.value:+.4f} [{check.loss.lower:+.4f}, {check.loss.upper:+.4f}]"
+        for check in decision.checks
+    )
+
+
+def _ran(record: CellRecord) -> str:
+    found = record.fidelity
+    told = record.error or ", ".join(f"{count} {name}" for name, count in record.kernels.items())
+    if record.outcome is Outcome.WRONG and found is not None:
+        right = found.sqnr_db if found.expected_db is None else found.expected_db
+        told = f"{right:.1f} dB from what the file should answer, with {told}"
+    told = told if len(told) <= LONGEST else f"{told[:LONGEST]}..."
+    return f"{record.outcome.value}: {told}".removesuffix(": ")
+
+
+def _row(record: CellRecord, against: Mapping[str, GateDecision], reference: str) -> list[str]:
+    cell, origin = record.cell, against.get(reference)
+    return [
+        " ".join(part.replace("|", "\\|").split())
+        for part in (
+            cell.variant,
+            str(cell.seed),
+            _engine(cell),
+            _ran(record),
+            "-" if record.fidelity is None else f"{record.fidelity.sqnr_db:.1f}",
+            _loss(origin),
+            _loss(against.get(f"{cell.variant}.control")),
+            origin.verdict.value if origin else "reference" if cell.variant == reference else "-",
+        )
+    ]

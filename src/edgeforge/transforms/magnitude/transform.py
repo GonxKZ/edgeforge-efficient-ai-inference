@@ -48,6 +48,7 @@ class MaskHook:
 
 class Magnitude:
     identity = ModelIdentity.DIFFERENT
+    calibrates = False
 
     def refuses(self, family: FamilyInfo, parameters: Mapping[str, Json]) -> str | None:
         try:

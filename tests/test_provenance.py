@@ -39,7 +39,7 @@ def test_a_command_keeps_its_paths_only_inside_the_working_folder(home: Path, mo
     ("message", "shown"),
     [
         ("cannot open {home}/project/store/ab/main.onnx", "cannot open ./store/ab/main.onnx"),
-        ("cannot open {home}/other/main.onnx", "cannot open ~/other/main.onnx"),
+        ("cannot open {home}/project-2/main.onnx", "cannot open main.onnx"),
         ("File '/opt/venv/lib/torch/onnx.py', line 3", "File 'onnx.py', line 3"),
         ("read https://example.org/a/b.bin and/or stop", "read https://example.org/a/b.bin and/or stop"),
     ],

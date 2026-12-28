@@ -1,0 +1,13 @@
+# Written before any network is trained: docs/metodologia.md says why these numbers.
+# Changing one after the test split has been opened makes the result void.
+family = "series"
+minimum_sqnr_db = 20.0
+baselines = ["weekly-naive", "linear"]
+alpha = 0.05
+power = 0.8
+
+[[suites]]
+suite = "mae"
+equivalent = 0.01  # the error grows by one per cent
+acceptable = 0.02
+worst_group = 0.05  # and that of no client by more than five

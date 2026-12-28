@@ -2,6 +2,7 @@
 
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,18 @@ def folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Folders:
     for name in ("DATA", "STORE", "RESULTS"):
         monkeypatch.setenv(f"EDGEFORGE_{name}", str(tmp_path / name.lower()))
     return Folders.from_environment()
+
+
+@pytest.fixture(scope="session")
+def session_store(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return tmp_path_factory.mktemp("store")
+
+
+@pytest.fixture
+def shared(folders: Folders, session_store: Path, monkeypatch: pytest.MonkeyPatch) -> Folders:
+    """The same folders with the store of the session, so that only the first test that needs a network trains it."""
+    monkeypatch.setenv("EDGEFORGE_STORE", str(session_store))
+    return replace(folders, store=session_store)
 
 
 @pytest.fixture

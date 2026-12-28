@@ -1,0 +1,17 @@
+# Written before any network is compressed: docs/metodologia.md says why these numbers.
+# Changing one after the test split has been opened makes the result void.
+family = "language"
+minimum_sqnr_db = 20.0
+baselines = ["word-frequency"]
+alpha = 0.05
+power = 0.8
+
+[[suites]]
+suite = "wikitext-2"
+equivalent = 0.01  # nats for each word
+acceptable = 0.03
+
+[[suites]]
+suite = "blimp"
+equivalent = 0.0025  # of the mean probability of the right sentence: a quarter of a point
+acceptable = 0.005

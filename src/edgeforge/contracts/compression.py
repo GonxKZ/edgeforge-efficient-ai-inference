@@ -22,7 +22,7 @@ class TransformRequest:
     source: Checkpoint
     parameters: Mapping[str, Json]
     budget: Budget  # the one of the preset, with the changes of the "budget" parameter of the step
-    calibration: CalibrationSpec | None
+    calibration: CalibrationSpec | None  # the one of the variant, only for a technique that says `calibrates`
     seed: int
     device: str
     workdir: Path
@@ -57,6 +57,11 @@ class Transform(Protocol):
 
     @property
     def identity(self) -> ModelIdentity: ...
+
+    @property
+    def calibrates(self) -> bool:
+        """Say if it looks at calibration data. If not, the same training serves variants that calibrate differently."""
+        ...
 
     def refuses(self, family: FamilyInfo, parameters: Mapping[str, Json]) -> str | None:
         """Return why these parameters make no sense for that family, or None."""

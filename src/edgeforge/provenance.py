@@ -57,11 +57,11 @@ def _hardware() -> dict[str, str]:
 
 
 def public(text: str) -> str:
-    """Take out what tells whose computer this is: a path from the root keeps only its last name."""
+    """Take out what tells whose computer this is: a path out of the working folder keeps only its last name."""
     for folder, shown in ((Path.cwd(), "."), (Path.home(), "~")):
         if len(folder.parts) > 1:
-            text = text.replace(str(folder), shown)
-    return re.sub(r"(?<![\w.~/])/(?:[^\s/:'\"]+/)+", "", text)
+            text = re.sub(rf"{re.escape(str(folder))}(?![\w.-])", shown, text)
+    return re.sub(r"(?<![\w.~/])~?/(?:[^\s/:'\"]+/)+", "", text)
 
 
 def _argument(argument: str) -> str:

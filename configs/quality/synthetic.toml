@@ -1,0 +1,8 @@
+# Made-up task: the margins only have to be wide enough for the thousand images of the test.
+family = "synthetic"
+minimum_sqnr_db = 20.0
+
+[[suites]]
+suite = "stripes"
+equivalent = 0.02
+acceptable = 0.05

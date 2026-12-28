@@ -1,0 +1,23 @@
+name = "synthetic"
+question = "Does the whole path work on this machine, without downloads and without a GPU?"
+reference = "fp32"
+
+[[variants]]
+name = "fp32"
+family = "synthetic"
+preset = "tiny"
+
+[[variants]]
+name = "int8"
+family = "synthetic"
+preset = "tiny"
+recipe = { name = "onnx_static" }
+calibration = { size = 128 }
+[variants.precision]
+weights = "int8"
+compute = "int8"
+activations = "static"
+granularity = { kind = "channel" }
+
+[[engines]]
+engine = { name = "onnxruntime" }

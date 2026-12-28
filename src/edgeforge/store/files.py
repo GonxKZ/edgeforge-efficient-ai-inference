@@ -29,22 +29,30 @@ def record(root: Path, path: str) -> FileRecord:
         return FileRecord(path, (root / path).stat().st_size, hashlib.file_digest(stream, "sha256").hexdigest())
 
 
+def copy[T: (Artifact, Checkpoint)](item: T, folder: Path) -> T:
+    """Copy an item with its manifest to a folder that is new or empty: it appears whole or not at all."""
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    partial = folder.parent / f".{uuid4().hex}"
+    try:
+        for known in item.files:
+            (partial / known.path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item.root / known.path, partial / known.path)
+        (partial / "manifest.json").write_bytes(serde.dumps(replace(item, root=Path())))
+        partial.rename(folder)
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+    return replace(item, root=folder)
+
+
 def keep[T: (Artifact, Checkpoint)](item: T, store: Path) -> T:
-    """Copy a finished folder into the store, atomically, and return the item that points to its new place."""
+    """Copy a finished folder into the store and return the item that points to its new place."""
     target = place(store, item.sha256)
     if not target.exists():
-        partial = store / f".{uuid4().hex}"
         try:
-            for known in item.files:
-                (partial / known.path).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(item.root / known.path, partial / known.path)
-            (partial / "manifest.json").write_bytes(serde.dumps(replace(item, root=Path())))
-            partial.rename(target)
+            return copy(item, target)
         except OSError:
             if not target.exists():  # if it does, another process has just kept the same
                 raise
-        finally:
-            shutil.rmtree(partial, ignore_errors=True)
     return replace(item, root=target)
 
 

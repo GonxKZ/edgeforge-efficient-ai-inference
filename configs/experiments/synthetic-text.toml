@@ -1,0 +1,19 @@
+name = "synthetic-text"
+question = "Do free lengths, two graphs and a continuous measure go through the whole path, without downloads?"
+reference = "fp32"
+
+[[variants]]
+name = "fp32"
+family = "synthetic_text"
+preset = "tiny-text"
+
+[[variants]]
+name = "int8"
+family = "synthetic_text"
+preset = "tiny-text"
+recipe = { name = "onnx_static" }
+calibration = { size = 128 }
+precision = { weights = "int8", compute = "int8", activations = "static", granularity = { kind = "channel" } }
+
+[[engines]]
+engine = { name = "onnxruntime" }

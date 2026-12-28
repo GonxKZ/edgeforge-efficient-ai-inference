@@ -1,0 +1,132 @@
+"""edgeforge infer: a file of examples from anybody, and any engine."""
+
+import pickle
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+import typer
+
+from edgeforge import registry
+from edgeforge.cli.commands.infer import fitting, option
+from edgeforge.cli.main import FAILED
+from edgeforge.contracts.arrays import Tensor
+from edgeforge.contracts.artifact import Artifact, Checkpoint, GraphInfo, TensorSpec
+from edgeforge.contracts.compression import RecipeRequest
+from edgeforge.contracts.precision import Precision
+from edgeforge.store.files import copy
+
+Order = Callable[..., Any]
+
+
+@pytest.fixture
+def plain(untrained: Checkpoint, tmp_path: Path) -> Artifact:
+    family = registry.family("synthetic")
+    asked = RecipeRequest("fp32", family, untrained, Precision(), None, {}, {}, tmp_path / "plain")
+    return copy(registry.recipe("onnx_float").build(asked), tmp_path / "exported")
+
+
+@pytest.fixture
+def images(tmp_path: Path) -> Path:
+    path = tmp_path / "images.npz"
+    np.savez(path, image=np.random.default_rng(0).random((3, 1, 16, 16), dtype=np.float32))
+    return path
+
+
+def test_the_answers_go_to_the_file_that_was_asked(
+    edgeforge: Order, plain: Artifact, images: Path, tmp_path: Path
+) -> None:
+    for name in ("one.npz", "without-extension"):
+        shown = edgeforge("infer", plain.root, images, tmp_path / name, "--threads", 2, "--option", "optimization=none")
+        assert (shown.code, shown.out) == (0, "logits: float32[3, 4]\n"), shown.err
+        with np.load(tmp_path / name, allow_pickle=False) as stored:
+            assert list(stored) == ["logits"]
+            assert np.isfinite(stored["logits"]).all()
+
+
+@pytest.mark.usefixtures("fake_engines")
+def test_an_engine_that_compiles_does_it_first(edgeforge: Order, plain: Artifact, images: Path, tmp_path: Path) -> None:
+    shown = edgeforge("infer", plain.root, images, tmp_path / "answers.npz", "--engine", "compiled")
+    assert shown.code == 0, shown.err
+    assert sorted(path.name for path in plain.root.iterdir()) == ["main.onnx", "manifest.json", "reference.npz"]
+
+
+class Hostile:
+    def __reduce__(self) -> tuple[Callable[..., object], tuple[str]]:
+        return Path.touch, (Path("it-ran"),)  # pyright: ignore[reportReturnType]
+
+
+def test_a_file_from_anybody_is_checked(
+    edgeforge: Order, plain: Artifact, images: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    good = np.zeros((2, 1, 16, 16), np.float32)
+    contents: Mapping[str, tuple[Callable[[Path], object], str]] = {
+        "objects": (lambda p: np.savez(p, image=np.array([Hostile()], object)), "allow_pickle=False"),
+        "pickle": (lambda p: p.write_bytes(pickle.dumps(Hostile())), "cannot be read"),
+        "empty": (lambda p: p.write_bytes(b""), "cannot be read"),
+        "cut": (lambda p: p.write_bytes(images.read_bytes()[:300]), "cannot be read"),
+        "single": (lambda p: np.save(p.open("wb"), good), "a single array without a name"),
+        "name": (lambda p: np.savez(p, picture=good), "the graph reads image, and the file has picture"),
+        "type": (lambda p: np.savez(p, image=good.astype(np.float64)), "must be float32[batch, 1, 16, 16]"),
+        "shape": (lambda p: np.savez(p, image=good[..., :8]), "not float32[2, 1, 16, 8]"),
+        "rank": (lambda p: np.savez(p, image=good[0]), "not float32[1, 16, 16]"),
+    }
+    for name, (write, reason) in contents.items():
+        path = tmp_path / f"{name}.npz"
+        write(path)
+        shown = edgeforge("infer", plain.root, path, tmp_path / "answers.npz")
+        assert (shown.code, shown.out) == (FAILED, ""), name
+        assert reason in " ".join(shown.err.split()), name
+        assert "Traceback" not in shown.err
+    assert not (tmp_path / "it-ran").exists()
+    assert not (tmp_path / "answers.npz").exists()
+
+
+def test_a_changed_artifact_is_not_opened(edgeforge: Order, plain: Artifact, images: Path, tmp_path: Path) -> None:
+    with (plain.root / "main.onnx").open("ab") as stream:
+        stream.write(b"\0")
+    shown = edgeforge("infer", plain.root, images, tmp_path / "answers.npz")
+    assert shown.code == FAILED
+    assert "main.onnx does not match its hash" in shown.err
+
+
+def test_an_order_that_cannot_be_met_says_why(edgeforge: Order, plain: Artifact, images: Path, tmp_path: Path) -> None:
+    for extra, reason in (
+        (("--graph", "decode"), "'decode' is not one of its graphs: main"),
+        (("--engine", "abacus"), "'abacus' is not one of the engines"),
+        (("--option", "optimization"), "'optimization' is not name=value"),
+        (("--option", "optimization=most"), "optimization"),
+        (("--option", "speed=9"), "speed"),
+        (("--device", "cuda"), "onnxruntime refuses this file"),
+    ):
+        shown = edgeforge("infer", plain.root, images, tmp_path / "answers.npz", *extra)
+        assert (shown.code, shown.out) == (FAILED, ""), extra
+        assert reason in " ".join(shown.err.split()), extra
+        assert "Traceback" not in shown.err
+    shown = edgeforge("infer", plain.root, images, tmp_path / "no/such/folder/answers.npz")
+    assert (shown.code, "Traceback" in shown.err) == (FAILED, False)
+
+
+def test_an_option_keeps_its_type() -> None:
+    found = dict(option(text) for text in ("a=1", "b=true", "c=all", "d=x=y", 'e="1"', "f="))
+    assert found == {"a": 1, "b": True, "c": "all", "d": "x=y", "e": "1", "f": ""}
+
+
+def test_free_axes_with_the_same_name_have_the_same_size() -> None:
+    specs = tuple(TensorSpec(name, "int64", ("batch", "length")) for name in ("words", "mask"))
+    graph = GraphInfo("main.onnx", specs, (TensorSpec("logits", "float32", ("batch", 4)),))
+
+    def arrays(words: tuple[int, int], mask: tuple[int, int]) -> dict[str, Tensor]:
+        return {"words": np.zeros(words, np.int64), "mask": np.zeros(mask, np.int64)}
+
+    assert set(fitting(arrays((2, 7), (2, 7)), graph)) == {"words", "mask"}
+    stored = {
+        **{f"input.{name}": value for name, value in arrays((2, 7), (2, 7)).items()},
+        "output.logits": np.zeros(1),
+    }
+    assert set(fitting(stored, graph)) == {"words", "mask"}
+    with pytest.raises(typer.BadParameter, match=r"'mask' must be int64\[batch, length\], not int64\[2, 8\]"):
+        fitting(arrays((2, 7), (2, 8)), graph)

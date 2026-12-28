@@ -1,0 +1,19 @@
+name = "synthetic-attention"
+question = "Do products with weights run in integers, and stay the products of the attention in floating point?"
+reference = "fp32"
+
+[[variants]]
+name = "fp32"
+family = "synthetic"
+preset = "tiny-attention"
+
+[[variants]]
+name = "int8"
+family = "synthetic"
+preset = "tiny-attention"
+recipe = { name = "onnx_static" }
+calibration = { size = 128 }
+precision = { weights = "int8", compute = "int8", activations = "static", granularity = { kind = "channel" } }
+
+[[engines]]
+engine = { name = "onnxruntime" }
