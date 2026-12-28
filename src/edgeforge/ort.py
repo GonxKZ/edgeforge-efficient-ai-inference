@@ -14,6 +14,16 @@ CPU = "CPUExecutionProvider"
 _ORT = cast(Any, onnxruntime)
 
 
+def _has_vnni() -> bool:
+    """Say whether this processor has the instructions that add the products of 8 bits directly in 32."""
+    lines = Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
+    flags = {flag for line in lines if line.startswith("flags") for flag in line.split()}
+    return "avx512_vnni" in flags or "avx_vnni" in flags
+
+
+VNNI = _has_vnni()
+
+
 class Native:
     """An InferenceSession with the options that this project always sets."""
 
@@ -32,7 +42,13 @@ class Native:
         options = _ORT.SessionOptions()
         options.intra_op_num_threads = threads
         options.enable_cpu_mem_arena = arena
-        for key, value in ({"session.intra_op.allow_spinning": "0"} | dict(config or {})).items():
+        always = {
+            "session.intra_op.allow_spinning": "0",
+            # Without VNNI it adds two products in 16 bits, where the largest ones do not fit, and answers wrong without
+            # a warning. This makes it use others, slower and exact: also with VNNI, which does not need them.
+            "session.x64quantprecision": "0" if VNNI else "1",
+        }
+        for key, value in (always | dict(config or {})).items():
             options.add_session_config_entry(key, value)
         if not optimize:
             options.graph_optimization_level = _ORT.GraphOptimizationLevel.ORT_DISABLE_ALL

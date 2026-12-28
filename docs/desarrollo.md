@@ -9,7 +9,7 @@ Hace falta Linux en un procesador x86-64, [uv](https://docs.astral.sh/uv/) 0.12 
 | Para | Además |
 |---|---|
 | `make native` y `make tidy` | CMake 3.28, Ninja, `g++` y `clang++` |
-| `make instructions` y `make tidy` | Valgrind |
+| `make instructions`, `make tidy` y una prueba de `make test`, que sin él se salta | Valgrind |
 | `make security` y `make image` | Docker, para usar Gitleaks, Semgrep, Trivy, actionlint y hadolint sin instalarlos |
 
 ```sh
@@ -86,7 +86,7 @@ PLUGIN = PluginSpec(
 Va en `src/edgeforge/engines/`. Copia la forma de `src/edgeforge/engines/onnxruntime/`.
 
 1. `info` dice versiones, licencias, qué formatos lee, en qué dispositivos corre y si la telemetría está apagada.
-2. `load` abre el archivo y se configura con lo que declara `artifact.declared`. Si la biblioteca cambia algo por su cuenta, como redondear más de lo pedido, se le quita la costumbre aquí.
+2. `load` abre el archivo y se configura con lo que declara `artifact.declared`. Si la biblioteca calcula otra cosa por su cuenta, se corrige aquí. ONNX Runtime, por ejemplo, se equivoca sin avisar al multiplicar enteros en un procesador sin VNNI, y `src/edgeforge/ort.py` le pide que use otras instrucciones. Prueba también tu motor en uno de esos: Valgrind lo imita, y `tests/test_ort.py` enseña cómo.
 3. `run` va de memoria del procesador a memoria del procesador, con las copias incluidas, porque eso es lo que se cronometra.
 4. `report` lee del propio motor qué núcleo corrió y en qué tipo, nunca de lo que se pidió. Solo contesta en una sesión abierta con `trace=True`; en las demás lanza `TraceDisabled`. Si la biblioteca no lo cuenta, se dice con un informe sin operaciones pesadas y la celda sale `unverified`.
 5. Si convierte el archivo en otro para esta máquina, pon `compiles=True` y hazlo en `prepare`. Corre en su propio proceso y el almacén guarda el resultado con una clave que incluye `info`: las versiones, la gráfica y su controlador tienen que estar ahí.

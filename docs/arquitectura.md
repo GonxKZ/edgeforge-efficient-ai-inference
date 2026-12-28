@@ -105,6 +105,8 @@ Las operaciones pesadas son las convoluciones, los productos de matrices y la at
 
 La respuesta que un archivo debe dar viaja con él. `reference.npz` trae dieciséis entradas, lo que contestan esos mismos pesos en FP32 y, si hay algo cuantizado, lo que PyTorch calcula con las mismas escalas. Contra eso se juzga al motor: un modelo con pocos bits puede alejarse mucho del original en un motor que funciona perfectamente.
 
+No es una precaución de más. VNNI son las instrucciones que suman los productos de 8 bits en 32. Donde faltan, ONNX Runtime suma dos productos en 16 bits, los más grandes no caben y contesta otra cosa sin avisar: el mismo archivo que en un procesador llegaba a 34 dB se quedaba en 15 en otro. Se vio porque la celda salió `wrong`. Ahora EdgeForge pide en esos procesadores otras instrucciones, más lentas y exactas.
+
 ## Qué queda en el disco
 
 Tres carpetas, y cada una se puede cambiar con una variable de entorno:

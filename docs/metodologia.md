@@ -20,8 +20,8 @@ Los nombres en letra de código son los que usan el programa, los archivos TOML 
 | `language` | [`smollm2-135m`](https://huggingface.co/HuggingFaceTB/SmolLM2-135M), descargado | 134,5 M | la frecuencia de cada palabra (`word-frequency`) |
 | | [`smollm2-360m`](https://huggingface.co/HuggingFaceTB/SmolLM2-360M), solo para la hipótesis H13 | 361,8 M | |
 | | [`pythia-160m-20k` y `pythia-160m-143k`](https://huggingface.co/EleutherAI/pythia-160m), dos momentos de un mismo entrenamiento, solo para H2 | 160 M | |
-| `synthetic` | `tiny` y `tiny-attention`, con imágenes inventadas | 1.364 y 9.732 | |
-| `synthetic_text` | `tiny-text`, con textos de un idioma inventado | 11.680 | la frecuencia de cada palabra |
+| `synthetic` | `tiny` y `tiny-attention`, con imágenes inventadas | 1.364 y 9.732 | responder siempre la misma clase (`majority-class`) |
+| `synthetic_text` | `tiny-text`, con textos de un idioma inventado | 11.680 | la frecuencia de cada palabra (`word-frequency`) |
 
 Las dos últimas familias comprueban el programa y no sacan conclusiones. Las otras tres están por construir.
 

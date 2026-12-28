@@ -93,6 +93,7 @@ Cada motor, familia de modelos, técnica y formato es una carpeta que el program
 - El tiempo de cada motor no aparece en ningún sitio: medirlo bien pide las campañas que faltan.
 - El CI de GitHub no tiene tarjeta gráfica. Lo que necesite una se prueba en un equipo que la tenga, y se dice.
 - Las respuestas son de un motor, un tipo de número y un equipo concretos. El mismo archivo puede contestar algo distinto en otro motor.
+- Si cargas un archivo INT8 en tu propio programa y el procesador no tiene las instrucciones VNNI, pon a 1 la opción `session.x64quantprecision` de ONNX Runtime. Sin ella puede contestar mal y no avisar. EdgeForge ya lo hace.
 
 ## Qué no sale de tu equipo
 
