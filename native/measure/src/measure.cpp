@@ -59,7 +59,7 @@ std::vector<Sample> run_closed(ClosedPlan const& plan, Service const& service) {
   std::atomic<std::int64_t> next{0};
   std::exception_ptr failure;
   std::mutex guard;
-  auto client = [&](std::int32_t id) {
+  auto const client = [&](std::int32_t id) {
     try {
       for (std::int64_t i = next++; i < plan.count; i = next++) {
         Sample& s = samples[static_cast<std::size_t>(i)];
@@ -80,6 +80,7 @@ std::vector<Sample> run_closed(ClosedPlan const& plan, Service const& service) {
     client(0);
   } else {
     std::vector<std::jthread> threads;
+    threads.reserve(static_cast<std::size_t>(plan.clients));
     for (std::int32_t id = 0; id < plan.clients; ++id) threads.emplace_back(client, id);
   }
   if (failure) std::rethrow_exception(failure);

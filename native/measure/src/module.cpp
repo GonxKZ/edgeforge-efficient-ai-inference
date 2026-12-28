@@ -26,7 +26,7 @@ PYBIND11_MODULE(_measure, m, py::mod_gil_not_used()) {
         std::vector<Sample> samples;
         {
           py::gil_scoped_release const release;
-          samples = run_closed(ClosedPlan{count, clients, reference_loop},
+          samples = run_closed(ClosedPlan{.count = count, .clients = clients, .reference_loop = reference_loop},
                                [&service](std::span<std::int64_t const> requests, std::int32_t client) {
                                  py::gil_scoped_acquire const acquire;
                                  service(requests.front(), client);

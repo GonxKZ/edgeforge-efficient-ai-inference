@@ -32,7 +32,7 @@ setup: ## Install the project for the processor, with its tools
 	uv sync --locked --extra cpu
 
 .PHONY: check
-check: lint types test native ## What has to pass before a push
+check: lint types tidy test native ## What has to pass before a push
 
 .PHONY: format
 format: ## Write the code as Ruff and clang-format want it
@@ -50,6 +50,12 @@ lint: ## Lock file, rules and format
 .PHONY: types
 types: ## Pyright in its strict mode
 	$(RUN) pyright
+
+.PHONY: tidy
+tidy: ## clang-tidy over the C++, with the module of Python
+	cmake -S . -B build/tidy -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -DEDGEFORGE_TESTS=ON \
+		-DPython_EXECUTABLE="$(CURDIR)/.venv/bin/python" -Dpybind11_DIR="$$($(RUN) pybind11-config --cmakedir)"
+	git ls-files 'native/*.cpp' | xargs $(RUN) clang-tidy --quiet -p build/tidy
 
 .PHONY: test
 test: ## Every test that needs no data, no graphics card and no Docker
