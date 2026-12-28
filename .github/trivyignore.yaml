@@ -1,0 +1,13 @@
+# What somebody has read and accepted, with its reason. `make advisories` gives the same list to pip-audit. When a date
+# passes, the check fails and it has to be read again.
+vulnerabilities:
+  - id: CVE-2026-137940
+    statement: >-
+      A division of ImageMath, in Pillow, can stop the program. Nothing here imports ImageMath, and Ruff does not let
+      anybody do it. On 2026-12-28 there was no version that fixed it.
+    expired_at: 2027-03-31
+
+licenses:
+  - id: LGPL-3.0-only
+    paths: ["**/setuptools/_vendor/autocommand-*.dist-info/METADATA"]
+    statement: A copy that setuptools carries, and PyTorch installs setuptools. Nothing here imports it or gives it away.

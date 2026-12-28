@@ -1,0 +1,56 @@
+# What this project never does. rules.py has an example of each one, and `make code` checks both.
+rules:
+  - id: weights-only
+    languages: [python]
+    severity: ERROR
+    message: A PyTorch file can run code when it is read. Keep weights in safetensors, or pass weights_only=True.
+    patterns:
+      - pattern: torch.load(...)
+      - pattern-not: torch.load(..., weights_only=True, ...)
+
+  - id: no-pickle
+    languages: [python]
+    severity: ERROR
+    message: Pickle runs code when it is read. Use JSON, safetensors or NumPy with allow_pickle=False.
+    pattern-either:
+      - pattern: import pickle
+      - pattern: import cloudpickle
+      - pattern: import dill
+      - pattern: import joblib
+      - pattern: import shelve
+      - pattern: from pickle import $NAME
+      - pattern: from joblib import $NAME
+      - pattern: $CALL(..., allow_pickle=True, ...)
+
+  - id: no-shell
+    languages: [python]
+    severity: ERROR
+    message: A shell turns data into orders. Give the program and its arguments as a tuple.
+    pattern-either:
+      - pattern: $CALL(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+
+  - id: no-remote-code
+    languages: [python]
+    severity: ERROR
+    message: This runs code that comes with somebody else's model.
+    pattern-either:
+      - pattern: $CALL(..., trust_remote_code=True, ...)
+      - pattern: torch.hub.load(...)
+
+  - id: declared-downloads
+    languages: [python]
+    severity: ERROR
+    message: Downloads go through edgeforge.data, which checks the size and the hash that the manifest declares.
+    paths:
+      exclude: [/src/edgeforge/data.py]
+    pattern-either:
+      - pattern: import urllib.request
+      - pattern: from urllib.request import $NAME
+      - pattern: import requests
+      - pattern: import httpx
+      - pattern: import huggingface_hub
+      - pattern: from huggingface_hub import $NAME
+      - pattern: torch.hub.load_state_dict_from_url(...)
+      - pattern: torch.hub.download_url_to_file(...)

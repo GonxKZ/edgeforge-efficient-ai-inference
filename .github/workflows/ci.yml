@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.14.0"
+
+jobs:
+  python:
+    name: Format, lint, types and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: make setup
+      - run: make lint
+      - run: make types
+      - run: make test
+      - name: The tests leave nothing behind
+        run: test -z "$(git status --porcelain)"
+
+  native:
+    name: C++ with ${{ matrix.compiler }}
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CXX: ${{ matrix.compiler }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install --yes ninja-build valgrind
+      - run: make native CXX="$CXX"
+      - if: matrix.compiler == 'g++'
+        run: make instructions
+
+  security:
+    name: Security
+    permissions:
+      contents: read
+      security-events: write # for the findings of CodeQL
+    # GitHub prefers $/ to ./ since July 2026, but actionlint 1.7.12 does not know it yet
+    uses: ./.github/workflows/security.yml # zizmor: ignore[self-repository]
+
+  # The only check that the main branch asks for
+  required:
+    name: required
+    if: always()
+    needs: [python, native, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless every job has succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            test "$result" = success
+          done
