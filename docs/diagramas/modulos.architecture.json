@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Módulos de EdgeForge",
+    "quality_profile": "showcase",
+    "viewBox": [1120, 600],
+    "legend": { "mode": "hidden" }
+  },
+  "components": [
+    { "id": "cli", "type": "frontend", "label": "cli", "sublabel": "una orden por archivo", "pos": [40, 70], "size": [190, 60] },
+    { "id": "experiment", "type": "backend", "label": "experiment", "sublabel": "construye, ejecuta y juzga", "pos": [40, 270], "size": [190, 60] },
+    { "id": "quality", "type": "security", "label": "quality", "sublabel": "puerta y llave de la prueba", "pos": [40, 470], "size": [190, 60] },
+    { "id": "registry", "type": "backend", "label": "registry", "sublabel": "descubre componentes", "pos": [350, 140], "size": [180, 60] },
+    { "id": "store", "type": "database", "label": "store", "sublabel": "archivos por su huella", "pos": [350, 270], "size": [180, 60] },
+    { "id": "worker", "type": "backend", "label": "worker", "sublabel": "un proceso por celda", "pos": [350, 470], "size": [180, 60] },
+    { "id": "families", "type": "cloud", "label": "families", "sublabel": "modelo, datos y medidas", "pos": [640, 90], "size": [180, 60] },
+    { "id": "transforms", "type": "cloud", "label": "transforms", "sublabel": "cambian los pesos", "pos": [640, 200], "size": [180, 60] },
+    { "id": "recipes", "type": "cloud", "label": "recipes", "sublabel": "escriben el archivo", "pos": [640, 310], "size": [180, 60] },
+    { "id": "engines", "type": "cloud", "label": "engines", "sublabel": "ejecutan y lo cuentan", "pos": [640, 470], "size": [180, 60] },
+    { "id": "training", "type": "backend", "label": "training", "sublabel": "el único bucle", "pos": [910, 200], "size": [170, 60] },
+    { "id": "export", "type": "backend", "label": "export", "sublabel": "de PyTorch a ONNX", "pos": [910, 310], "size": [170, 60] },
+    { "id": "quantize", "type": "backend", "label": "quantize", "sublabel": "escalas y simulador", "pos": [910, 420], "size": [170, 60] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Una carpeta por componente", "pad": 34, "wraps": ["families", "transforms", "recipes", "engines"] }
+  ],
+  "connections": [
+    { "id": "ask", "from": "cli", "to": "experiment", "label": "pide", "labelAt": [160, 204], "variant": "emphasis" },
+    { "id": "judge", "from": "experiment", "to": "quality", "label": "entrega respuestas", "labelAt": [192, 404] },
+    { "id": "find", "from": "experiment", "to": "registry", "label": "busca" },
+    { "id": "keep", "from": "experiment", "to": "store", "label": "guarda", "labelAt": [322, 290] },
+    { "id": "open", "from": "experiment", "to": "worker", "label": "abre celdas" },
+    { "id": "read", "from": "worker", "to": "store", "label": "lee" },
+    { "id": "run", "from": "worker", "to": "engines", "label": "ejecuta", "variant": "emphasis" },
+    { "id": "find-families", "from": "registry", "to": "families", "variant": "dashed" },
+    { "id": "find-transforms", "from": "registry", "to": "transforms", "variant": "dashed" },
+    { "id": "find-recipes", "from": "registry", "to": "recipes", "variant": "dashed" },
+    { "id": "train", "from": "transforms", "to": "training", "label": "entrena" },
+    { "id": "write", "from": "recipes", "to": "export", "label": "exporta" },
+    { "id": "scales", "from": "recipes", "to": "quantize", "label": "escalas" }
+  ]
+}

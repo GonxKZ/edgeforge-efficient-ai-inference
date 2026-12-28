@@ -11,7 +11,7 @@ Aligerar un modelo suele fallar en silencio de dos maneras, y EdgeForge vigila l
 
 ## Pruébalo
 
-Hace falta Linux en un procesador x86-64, [uv](https://docs.astral.sh/uv/) y un compilador de C++20 (`g++` o `clang++`). No hace falta tarjeta gráfica ni descargar datos: el ejemplo entrena una red diminuta con imágenes inventadas. La instalación ocupa unos 2 GB, casi todo PyTorch y los motores.
+Hace falta Linux en un procesador x86-64, [uv](https://docs.astral.sh/uv/) y un compilador de C++20 (`g++` o `clang++`). No hace falta tarjeta gráfica ni descargar datos: el ejemplo entrena una red diminuta con imágenes inventadas. La instalación ocupa unos 2 GB, casi todo PyTorch y los motores. En las máquinas de GitHub que comprueban cada cambio, instalarlo tarda unos 20 segundos y el ejemplo, menos de 10.
 
 ```sh
 git clone https://github.com/GonxKZ/edgeforge-efficient-ai-inference.git
@@ -31,7 +31,7 @@ La orden entrena el original, lo exporta en FP32 (números de 32 bits con decima
 | int8 | 0 | onnxruntime (cpu, 1 thread) | native: 1 QGemm[int8], 2 QLinearConv[int8] | 34.6 | +0.0000 [-0.0027, +0.0027] | - | accepted |
 
 - **What ran** son los núcleos, es decir, las funciones del motor que hicieron las cuentas, y el tipo en que las hicieron. `native` quiere decir que coincide con lo pedido.
-- **SQNR** mide en decibelios cuánto se parece la salida a la del original en FP32: cuanto más alto, más se parece.
+- **SQNR** mide en decibelios cuánto se parece la salida a la de los mismos pesos en FP32: cuanto más alto, más se parece. Cambia algo de un procesador a otro.
 - **Loss** es la parte de respuestas acertadas que se pierde, con su intervalo de confianza. Aquí el margen es 0,05, y como el extremo de arriba es 0,0027, la variante se acepta.
 
 La orden termina con un código que otro programa puede leer:
