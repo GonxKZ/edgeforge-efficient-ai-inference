@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 class FamilyInfo:
     name: str
     task: str
-    presets: Mapping[str, str]  # name -> one line that describes it
+    presets: Mapping[str, str]  # name -> one line that describes it; the contract tests use the first: a small one
     suites: tuple[SuiteSpec, ...]
     datasets: tuple[str, ...]  # names in the `datasets.toml` of the family
     published_dtype: DType  # sizes are compared from this one: BF16 for the language model

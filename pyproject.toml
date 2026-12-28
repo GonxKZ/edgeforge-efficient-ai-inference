@@ -118,11 +118,19 @@ reportMissingModuleSource = false # _measure is C++
 reportMissingTypeStubs = false
 reportUnknownMemberType = false
 
+[tool.bandit]
+# They flag every use of subprocess, and each engine runs in a process of its own. A command given to a shell, which
+# is what can go wrong, has a rule in Bandit (B602) and another one in .semgrep/.
+skips = ["B404", "B603"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-m", "not (integration or data or gpu)"]
 timeout = 300
-filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+filterwarnings = [
+  "error::RuntimeWarning", # how NumPy tells a division by zero or a number that does not fit
+  "error::pytest.PytestUnraisableExceptionWarning",
+]
 markers = [
   "integration: more than one component, still without downloads (CI: integration.yml)",
   "data: needs the downloaded data sets or weights (never in CI)",

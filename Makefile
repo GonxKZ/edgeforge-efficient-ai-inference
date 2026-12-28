@@ -82,7 +82,7 @@ secrets: ## Keys and passwords in the whole history
 
 .PHONY: code
 code: ## Dangerous code: Bandit, our own rules with their examples, and those of Semgrep for Python
-	$(TOOLS) bandit --quiet --recursive src
+	$(TOOLS) bandit --quiet --configfile pyproject.toml --recursive src
 	$(OFFLINE) $(SEMGREP) semgrep scan --metrics off --test --config .semgrep/rules.yaml .semgrep/rules.py
 	$(BOX) $(SEMGREP) semgrep scan --metrics off --error --config .semgrep/rules.yaml --config p/python src
 
