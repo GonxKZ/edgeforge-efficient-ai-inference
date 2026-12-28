@@ -49,7 +49,8 @@ def _notes(spec: ExperimentSpec, cells: tuple[CellRecord, ...], first: tuple[Gat
     notes = [f"Answers from the {spec.split.value} split.", *losses]
     if spec.limit is not None:
         notes.append(f"Reduced: {spec.limit} examples per suite.")
-    if any(label.startswith("sample:") for cell in cells for label in cell.provenance.data.values()):
+    sources = [label for cell in cells for label in cell.provenance.data.values()]
+    if not sources or any(label.startswith("sample:") for label in sources):  # a made-up family declares no data
         notes.append("Made-up sample data: these numbers only show that the program works.")
     return notes
 

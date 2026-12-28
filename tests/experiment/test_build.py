@@ -110,7 +110,7 @@ def test_only_a_technique_that_calibrates_sees_the_calibration(
         return real(self, request)
 
     monkeypatch.setattr(Magnitude, "apply", apply)
-    variant = replace(pruned(spec.variants[0]), calibration=CalibrationSpec(size=8))
+    variant = replace(pruned(spec.variants[1]), calibration=CalibrationSpec(size=8))
     made(bench, variant, 0)
     monkeypatch.setattr(Magnitude, "calibrates", True)
     made(bench, variant, 0)

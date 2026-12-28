@@ -154,7 +154,7 @@ def test_two_techniques_with_the_same_start_and_the_same_steps_share_their_contr
 
     training = folder / "training"
     records = {p.stem: results.load(training, p.stem, TrainingRecord)[0] for p in training.glob("*.json")}
-    assert records["zeros-80-s0-magnitude"].budget.steps == 6
+    assert records["zeros-80-s0-1-magnitude"].budget.steps == 6
     assert sorted(r.budget.steps for name, r in records.items() if name.startswith("control-")) == [6, 7]
 
 
