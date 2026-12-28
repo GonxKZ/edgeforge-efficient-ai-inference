@@ -65,6 +65,10 @@ test: ## Every test that needs no data, no graphics card and no Docker
 integration: ## The tests of more than one component, still without downloads
 	$(RUN) pytest -m integration
 
+.PHONY: readme
+readme: ## Every order that README.md marks as bash, from a clean `build` folder
+	bash -eux -c "$$(awk '/^```$$/ { inside = 0 } inside; /^```bash$$/ { inside = 1 }' README.md)"
+
 .PHONY: native
 native: ## The tests of C++ with every sanitizer, for CXX=g++ or CXX=clang++
 	for sanitizer in address,undefined thread; do \

@@ -27,12 +27,33 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
+      - run: sudo apt-get update && sudo apt-get install --yes ninja-build
       - run: make setup
       - run: make lint
       - run: make types
+      - run: make tidy
       - run: make test
       - name: The tests leave nothing behind
         run: test -z "$(git status --porcelain)"
+
+  example:
+    name: Example from a clean installation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false # as somebody who has never installed it
+      - run: uv sync --frozen --extra cpu
+      - name: The first run ends in less than two minutes
+        run: timeout 120 uv run --no-sync edgeforge compare configs/experiments/synthetic.toml configs/quality/synthetic.toml
+      - run: uv run --no-sync edgeforge compare configs/experiments/synthetic-attention.toml configs/quality/synthetic.toml
+      - run: uv run --no-sync edgeforge compare configs/experiments/synthetic-simulated.toml configs/quality/synthetic.toml
+      - run: make readme
 
   native:
     name: C++ with ${{ matrix.compiler }}
@@ -65,7 +86,7 @@ jobs:
   required:
     name: required
     if: always()
-    needs: [python, native, security]
+    needs: [python, example, native, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

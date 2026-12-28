@@ -3,6 +3,8 @@
 /.venv/
 /build/
 /dist/
+# Runs with made-up data: they only show that the program works
+/results/synthetic*/
 
 # Caches of the tools
 __pycache__/
