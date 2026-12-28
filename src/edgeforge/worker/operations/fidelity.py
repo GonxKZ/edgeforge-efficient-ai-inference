@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 
 from edgeforge.contracts.arrays import Predictor, Tensor
 from edgeforge.contracts.artifact import Artifact, TensorSpec
-from edgeforge.contracts.engine import Fidelity
+from edgeforge.contracts.engine import EXACT, Fidelity
 from edgeforge.contracts.worker import OpenCell
 
 
@@ -30,7 +30,7 @@ def _cut(array: Tensor, spec: TensorSpec, length: int | None) -> Tensor:
 
 def _decibels(right: NDArray[np.float64], got: NDArray[np.float64]) -> float:
     noise = float(((right - got) ** 2).sum())
-    return 999.0 if noise == 0 else 10 * float(np.log10((right**2).sum() / noise))
+    return EXACT if noise == 0 else 10 * float(np.log10((right**2).sum() / noise))
 
 
 def compare(artifact: Artifact, predict: Predictor, *, batch: int, length: int | None = None) -> Fidelity:

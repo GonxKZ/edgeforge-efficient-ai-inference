@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from edgeforge import results
-from edgeforge.contracts.engine import CellRecord, CellSpec, Outcome
+from edgeforge.contracts.engine import EXACT, CellRecord, CellSpec, Fidelity, Outcome
 from edgeforge.contracts.experiment import ExperimentSpec
 from edgeforge.contracts.quality import GateDecision
 
@@ -64,6 +64,12 @@ def _engine(cell: CellSpec) -> str:
     return f"{cell.target.engine.name} ({device.kind}, {device.threads} thread{many}{asked})"
 
 
+def _decibels(found: Fidelity | None) -> str:
+    if found is None:
+        return "-"
+    return "exact" if found.sqnr_db == EXACT else f"{found.sqnr_db:.1f}"
+
+
 def _loss(decision: GateDecision | None) -> str:
     if decision is None:
         return "-"
@@ -93,7 +99,7 @@ def _row(record: CellRecord, against: Mapping[str, GateDecision], reference: str
             str(cell.seed),
             _engine(cell),
             _ran(record),
-            "-" if record.fidelity is None else f"{record.fidelity.sqnr_db:.1f}",
+            _decibels(record.fidelity),
             _loss(origin),
             _loss(against.get(f"{cell.variant}.control")),
             origin.verdict.value if origin else "reference" if cell.variant == reference else "-",

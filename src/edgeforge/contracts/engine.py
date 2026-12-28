@@ -169,6 +169,9 @@ class CellSpec:
         return f"{self.variant}-s{self.seed}-{place}-b{self.batch}{length}{graph}"
 
 
+EXACT = 999.0  # decibels between two equal answers: JSON has no infinity
+
+
 @dataclass(frozen=True, slots=True)
 class Fidelity:
     """Distance to the two answers that `reference.npz` holds for the same checkpoint.
@@ -178,7 +181,7 @@ class Fidelity:
     answer in an engine that works, the same as in FP16 in an engine that overflows.
     """
 
-    sqnr_db: float  # to the answer in floating point
+    sqnr_db: float  # to the answer in floating point; EXACT if it is the same
     max_abs: float
     agreement: float  # share of equal top answers
     expected_db: float | None = None  # to the imitated answer; None if nothing is quantized
