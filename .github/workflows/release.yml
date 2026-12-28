@@ -34,7 +34,7 @@ jobs:
         run: |
           test "$TAG" = "v$(uv version --short)"
           grep --fixed-strings "## [${TAG#v}]" CHANGELOG.md
-      - run: sudo apt-get update && sudo apt-get install --yes ninja-build
+      - run: sudo apt-get update && sudo apt-get install --yes ninja-build valgrind
       - run: make setup
       - run: make check
       - run: uv build
