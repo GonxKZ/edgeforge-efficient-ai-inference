@@ -10,6 +10,7 @@ Hace falta Linux en un procesador x86-64, [uv](https://docs.astral.sh/uv/) 0.12 
 |---|---|
 | `make native` y `make tidy` | CMake 3.28, Ninja, `g++` y `clang++` |
 | `make instructions`, `make tidy` y una prueba de `make test`, que sin él se salta | Valgrind |
+| `make findings` y su prueba, que sin él se salta | jq |
 | `make security` y `make image` | Docker, para usar Gitleaks, Semgrep, Trivy, actionlint y hadolint sin instalarlos |
 
 ```sh
@@ -30,7 +31,7 @@ Los datos, el almacén y los resultados van a `.edgeforge/` y `results/`, dentro
 | `make lint`, `make types`, `make tidy`, `make test` | formato, reglas, tipos de Pyright en modo estricto, `clang-tidy` y pruebas de Python | cada PR |
 | `make native`, `make instructions` | las pruebas de C++ con ASan y UBSan, y con TSan, que buscan errores de memoria y de hilos; y cuántas instrucciones ejecuta lo que se cronometra | cada PR |
 | `make readme` | las órdenes del README, desde una instalación limpia | cada PR |
-| `make security` | contraseñas en el historial, código peligroso, dependencias con fallos conocidos, licencias y workflows. CodeQL solo corre en GitHub | cada PR y una vez por semana |
+| `make security` | contraseñas en el historial, código peligroso, dependencias con fallos conocidos, licencias y workflows. CodeQL solo corre en GitHub, y `make findings` decide con su informe | cada PR y una vez por semana |
 | `make image` | la imagen: se construye, contesta sin red ni privilegios y no trae fallos graves con arreglo | cada PR |
 | `make integration` | un entrenamiento reducido de cada familia y la imagen | cada noche, y si cambian `Dockerfile`, `uv.lock` o `native/` |
 

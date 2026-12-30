@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash # with pipefail, which GitHub leaves out unless bash is named
+
 env:
   UV_VERSION: "0.14.0"
 
@@ -79,9 +83,7 @@ jobs:
       - name: Fail if it has found something
         env:
           RESULTS: ${{ steps.analyze.outputs.sarif-output }}
-        run: |
-          jq --raw-output '.runs[].results[] | .ruleId + ": " + .message.text' "$RESULTS"/*.sarif | tee found.txt
-          test ! -s found.txt
+        run: make findings
 
   dependencies:
     name: Advisories and licences

@@ -67,7 +67,8 @@ integration: ## The tests of more than one component, still without downloads
 
 .PHONY: readme
 readme: ## Every order that README.md marks as bash, from a clean `build` folder
-	bash -eux -c "$$(awk '/^```$$/ { inside = 0 } inside; /^```bash$$/ { inside = 1 }' README.md)"
+	orders="$$(awk '/^```$$/ { inside = 0 } inside; /^```bash$$/ { inside = 1 }' README.md)"; \
+		test -n "$$orders"; bash -eux -c "$$orders"
 
 .PHONY: native
 native: ## The tests of C++ with every sanitizer, for CXX=g++ or CXX=clang++
@@ -123,3 +124,10 @@ image: ## Build the image, use it without network or privileges, and look for fa
 	docker save --output build/image.tar edgeforge
 	$(BOX) $(TRIVY) image --quiet --scanners vuln,secret --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 \
 		--ignorefile .github/trivyignore.yaml --input build/image.tar
+
+.PHONY: findings
+findings: ## Fail if CodeQL has found something, or if its reports in the folder RESULTS do not say that it has not
+	for report in "$$RESULTS"/*.sarif; do \
+		jq --raw-output '.runs[].results[] | .ruleId + ": " + .message.text' "$$report"; \
+		jq --exit-status '(.runs | length > 0) and all(.runs[].results[]; false)' "$$report" > /dev/null; \
+	done
