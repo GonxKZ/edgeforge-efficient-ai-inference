@@ -1,7 +1,8 @@
 """A whole experiment: what it writes down, what it refuses and what does not stop it."""
 
 import shutil
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -20,11 +21,11 @@ from edgeforge.contracts.precision import DType, Precision
 from edgeforge.contracts.quality import GateDecision, GatePolicy, HoldoutPermit, Split, SuitePolicy, Verdict
 from edgeforge.contracts.training import TrainingRecord
 from edgeforge.contracts.variant import Device, DeviceKind, EngineSpec, VariantSpec
-from edgeforge.experiment import build
+from edgeforge.experiment import build, runner
 from edgeforge.experiment.build import WrongExperiment
 from edgeforge.experiment.report import exit_code
 from edgeforge.experiment.runner import run_experiment
-from edgeforge.quality import holdout
+from edgeforge.quality import holdout, tables
 from edgeforge.quality.holdout import HoldoutRefused
 from edgeforge.recipes.onnx_static.recipe import OnnxStatic
 from edgeforge.registry import PluginError
@@ -243,6 +244,27 @@ def test_candidates_judged_together_divide_alpha(shared: Folders, spec: Experime
     final = replace(spec, name="final", split=Split.TEST, limit=40, engines=(ORT, TWO_THREADS))
     found = decisions(run_experiment(final, policy, shared))
     assert [(d.judged_together, d.checks[0].alpha) for d in found] == [(2, policy.alpha / 2)] * 2
+
+
+def test_the_time_of_a_cell_covers_its_answers(
+    shared: Folders, spec: ExperimentSpec, policy: GatePolicy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The clock jumps a thousand seconds with the answers of each cell, which are the last thing that it does."""
+    clock, jumps = time.time, list[str]()
+
+    def late[**P, T](real: Callable[P, T]) -> Callable[P, T]:
+        def call(*arguments: P.args, **options: P.kwargs) -> T:
+            jumps.append(real.__name__)
+            return real(*arguments, **options)
+
+        return call
+
+    monkeypatch.setattr(time, "time", lambda: clock() + 1000 * len(jumps))
+    monkeypatch.setattr(runner, "load", late(tables.load))  # an engine
+    monkeypatch.setattr(runner, "save", late(tables.save))  # PyTorch, in this same process
+    folder = run_experiment(replace(spec, name="time", limit=40, engines=(ORT, SIMULATED)), policy, shared)
+    assert jumps == ["load", "load", "save", "save"]
+    assert [row.provenance.duration_s // 1000 for row in cells(folder).values()] == [1] * 4
 
 
 def test_every_seed_has_its_own_rows(shared: Folders, spec: ExperimentSpec, policy: GatePolicy) -> None:

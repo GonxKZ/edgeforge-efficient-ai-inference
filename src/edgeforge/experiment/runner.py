@@ -139,38 +139,40 @@ def _permit(run: Run, asked: Sequence[tuple[Item, str, CellSpec]]) -> HoldoutPer
 
 
 def judged(run: Run, item: Item, cell: CellSpec, permit: HoldoutPermit | None) -> tuple[CellRecord, Scored | None]:
-    """Open the cell with the trace on, write down what ran and, if the answer makes sense, score it."""
-    started, artifact, target = time.time(), item.artifact, cell.target
-    asked = item.variant.precision if artifact is None else artifact.declared
-    names = registry.family(cell.family).info.datasets
-    origin = {name: declared(cell.family, name, run.folders.data).label for name in names}
+    """Write down what ran in a cell and how long it took and, if its answer makes sense, score it."""
+    started, names = time.time(), registry.family(cell.family).info.datasets
+    stamp = provenance.stamp(
+        started=started,
+        parents=(cell.artifact,) if cell.artifact else (),
+        seeds=(item.seed,),
+        data={name: declared(cell.family, name, run.folders.data).label for name in names},
+        config_sha256=serde.fingerprint(run.spec),
+    )
+    asked = item.variant.precision if item.artifact is None else item.artifact.declared
+    blank = CellRecord(cell, asked, Outcome.UNTESTED, {}, {}, {}, 0, None, None, _info(cell.target), stamp)
+    seen, scored = _opened(run, item, blank, permit)
+    return replace(seen, provenance=replace(stamp, duration_s=round(time.time() - started, 3))), scored
 
-    def record(outcome: Outcome, error: str | None = None) -> CellRecord:
-        stamp = provenance.stamp(
-            started=started,
-            parents=(cell.artifact,) if cell.artifact else (),
-            seeds=(item.seed,),
-            data=origin,
-            config_sha256=serde.fingerprint(run.spec),
-        )
-        return CellRecord(cell, asked, outcome, {}, {}, {}, 0, None, error, _info(target), stamp)
 
+def _opened(run: Run, item: Item, blank: CellRecord, permit: HoldoutPermit | None) -> tuple[CellRecord, Scored | None]:
+    """Open the cell with the trace on and then ask it every example. Whatever stops it is its result."""
+    cell, artifact = blank.cell, item.artifact
     if artifact is None:
-        return record(Outcome.REJECTED, item.error), None
-    if lacks := _lacks(target):
-        return record(Outcome.UNTESTED, f"it needs {', '.join(lacks)}, not installed in this environment"), None
+        return replace(blank, outcome=Outcome.REJECTED, error=item.error), None
+    if lacks := _lacks(cell.target):
+        return replace(blank, error=f"it needs {', '.join(lacks)}, not installed in this environment"), None
     try:
-        if target.engine.name == SIMULATED.engine.name:
-            seen, tables = _imitated(run, record(Outcome.SIMULATED), artifact, permit)
+        if cell.target.engine.name == SIMULATED.engine.name:
+            seen, tables = _imitated(run, blank, artifact, permit)
             return seen, Scored(cell, tables)
-        seen = _traced(run, record(Outcome.UNTESTED), artifact)
+        seen = _traced(run, blank, artifact)
         if seen.outcome not in USABLE:
             return seen, None
         return seen, Scored(cell, {s.suite: _answers(run, cell, s.suite, permit) for s in run.policy.suites})
     except WorkerDied as error:
-        return record(Outcome.CRASHED, told(error)), None
+        return replace(blank, outcome=Outcome.CRASHED, error=told(error)), None
     except Exception as error:  # the same as with a recipe: the message is the result
-        return record(Outcome.REJECTED, told(error)), None
+        return replace(blank, outcome=Outcome.REJECTED, error=told(error)), None
 
 
 def _traced(run: Run, record: CellRecord, artifact: Artifact) -> CellRecord:
@@ -228,7 +230,7 @@ def _imitated(
             suite.suite, module, spec.split, device=run.device, limit=spec.limit, permit=permit
         )
         save(tables[suite.suite], _saved(run, cell, suite.suite))
-    return replace(record, fidelity=found), tables
+    return replace(record, outcome=Outcome.SIMULATED, fidelity=found), tables
 
 
 def decisions(run: Run, scored: Mapping[tuple[str, int, str], Scored], found: Sequence[Item]) -> Iterator[GateDecision]:
