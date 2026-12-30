@@ -1,0 +1,138 @@
+[build-system]
+requires = ["scikit-build-core>=1.2,<2", "pybind11>=3.1,<4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "edgeforge"
+version = "0.1.0"
+description = "Compress, export, run and measure small AI models on limited hardware without hiding quality loss"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.12.*"
+dependencies = [
+  "matplotlib>=3.11,<4",
+  "ml-dtypes>=0.7",
+  "numpy>=2.5,<3",
+  "onnx>=1.23,<1.25",
+  "polars>=2.2,<3",
+  "pydantic>=2.14,<3",
+  "safetensors>=0.8",
+  "scipy>=1.18,<2",
+  "typer>=0.29",
+]
+
+[project.urls]
+Repository = "https://github.com/GonxKZ/edgeforge-efficient-ai-inference"
+
+[project.scripts]
+edgeforge = "edgeforge.cli.main:main"
+
+# The engines are pinned: what this project says about each one holds for one version.
+[project.optional-dependencies]
+cpu = [
+  "onnxruntime==1.32.0",
+  "onnxscript>=0.7.2",
+  "openvino==2026.5.1",
+  "pillow>=13",
+  "tokenizers>=0.23",
+  "torch==2.15.0",
+  "torch-pruning==1.6.1",
+  "torchao==0.18.0",
+]
+cuda = [
+  "cuda-toolkit[curand]>=13.2,<13.3",
+  "nvidia-ml-py>=13.620",
+  "onnxruntime-gpu==1.32.0",
+  "onnxscript>=0.7.2",
+  "openvino==2026.5.1",
+  "pillow>=13",
+  "tensorrt==11.5.0.63",
+  "tokenizers>=0.23",
+  "torch==2.15.0",
+  "torch-pruning==1.6.1",
+  "torchao==0.18.0",
+]
+
+[dependency-groups]
+dev = [
+  { include-group = "security" },
+  "clang-format>=22",
+  "clang-tidy>=22",
+  "hypothesis>=6.177",
+  "mlcommons-loadgen==6.0.17",
+  "pybind11>=3.1,<4", # its headers, for clang-tidy
+  "pyright==1.1.414",
+  "pytest>=9.2",
+  "pytest-timeout>=2.4",
+  "ruff==0.17.8",
+]
+security = ["bandit>=1.9", "pip-audit>=2.10", "zizmor>=1.33"]
+# Pythia for one hypothesis and the check of our own Llama module. Nothing in src/ outside that test imports it.
+research = ["transformers>=5.27,<6"]
+
+[tool.uv]
+compile-bytecode = true # otherwise the first run spends two minutes compiling PyTorch and ONNX
+required-version = ">=0.12"
+exclude-newer = "1 week"
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", extra = "cpu" }]
+torchao = [{ index = "pytorch-cpu", extra = "cpu" }]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+wheel.packages = ["src/edgeforge"]
+sdist.include = ["native", "cmake", "CMakeLists.txt"]
+build-dir = "build/{wheel_tag}"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".semgrep"] # examples of what must not be done
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "RUF", "ANN", "C4", "PIE", "RET", "S", "TID", "PERF", "FURB", "T20"]
+ignore = ["S404", "S603", "S607", "SIM118"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"PIL.ImageMath".msg = "CVE-2026-137940 has no fix yet: see .github/trivyignore.yaml"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+reportMissingModuleSource = false # _measure is C++
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+
+[tool.bandit]
+# They flag every use of subprocess, and each engine runs in a process of its own. A command given to a shell, which
+# is what can go wrong, has a rule in Bandit (B602) and another one in .semgrep/.
+skips = ["B404", "B603"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-m", "not (integration or data or gpu)"]
+timeout = 300
+filterwarnings = [
+  "error::RuntimeWarning", # how NumPy tells a division by zero or a number that does not fit
+  "error::pytest.PytestUnraisableExceptionWarning",
+]
+markers = [
+  "integration: more than one component, still without downloads (CI: a job of its own)",
+  "data: needs the downloaded data sets or weights (never in CI)",
+  "gpu: needs CUDA (never in CI)",
+]

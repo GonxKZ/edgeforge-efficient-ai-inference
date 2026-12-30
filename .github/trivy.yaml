@@ -1,0 +1,15 @@
+# `make licences` fails with any licence that Trivy does not know as permissive and that is not here with its reason.
+# It reads what the processor profile installs. The other one brings TensorRT and the CUDA libraries under licences of
+# NVIDIA that do not allow giving them away: they are never in an image or in a release.
+severity: [UNKNOWN, MEDIUM, HIGH, CRITICAL]
+ignorefile: .github/trivyignore.yaml
+license:
+  ignored:
+    - MPL-2.0 # certifi and hypothesis: it covers their own files, and none of them is changed here
+    - MPL-2.0 AND MIT # tqdm: the same
+    - MIT-CMU # pillow
+    - PSF-2.0 # typing_extensions
+    - Python Software Foundation License # matplotlib and defusedxml
+    - DFSG approved # pytest-timeout: a classifier next to its MIT licence
+    # torch
+    - Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib

@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.28)
+project(edgeforge LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(EDGEFORGE_PYTHON "Build the Python modules" ON)
+option(EDGEFORGE_TESTS "Build the native tests" OFF)
+set(EDGEFORGE_SANITIZE "" CACHE STRING "Sanitizers for the native tests: address,undefined or thread")
+
+include(cmake/options.cmake)
+if(EDGEFORGE_PYTHON)
+  find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
+  find_package(pybind11 CONFIG REQUIRED)
+endif()
+if(EDGEFORGE_TESTS)
+  enable_testing()
+  include(cmake/test_libraries.cmake)
+  include(cmake/instructions.cmake)
+endif()
+
+# Each folder is a module on its own: adding one does not touch this file.
+file(GLOB modules CONFIGURE_DEPENDS "native/*/CMakeLists.txt")
+foreach(module IN LISTS modules)
+  get_filename_component(folder "${module}" DIRECTORY)
+  add_subdirectory("${folder}")
+endforeach()

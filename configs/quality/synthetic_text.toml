@@ -1,0 +1,9 @@
+# Made-up language: the margins only have to be wide enough for the four hundred documents of the test.
+family = "synthetic_text"
+minimum_sqnr_db = 20.0
+baselines = ["word-frequency"]
+
+[[suites]]
+suite = "next-word"
+equivalent = 0.02
+acceptable = 0.05

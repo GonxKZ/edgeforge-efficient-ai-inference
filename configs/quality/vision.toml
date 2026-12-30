@@ -1,0 +1,13 @@
+# Written before any network is trained: docs/metodologia.md says why these numbers.
+# Changing one after the test split has been opened makes the result void.
+family = "vision"
+minimum_sqnr_db = 20.0
+baselines = ["majority-class"]
+alpha = 0.05
+power = 0.8
+
+[[suites]]
+suite = "accuracy"
+equivalent = 0.005  # half a point
+acceptable = 0.01  # one point
+worst_group = 0.05  # no class loses more than five points

@@ -1,0 +1,23 @@
+name = "synthetic-simulated"
+question = "Does the simulated arithmetic give the same answers as the integer kernels?"
+reference = "fp32"
+engines = []
+
+[[variants]]
+name = "fp32"
+family = "synthetic"
+preset = "tiny"
+
+[[variants]]
+name = "int8"
+family = "synthetic"
+preset = "tiny"
+recipe = { name = "onnx_static" }
+calibration = { size = 128 }
+precision = { weights = "int8", compute = "int8", activations = "static", granularity = { kind = "channel" } }
+
+[[variants]]
+name = "zeros-80"
+family = "synthetic"
+preset = "tiny"
+transforms = [{ name = "magnitude", parameters = { zeros = 0.8 } }]

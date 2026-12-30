@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # a rehearsal: everything but the publication
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail, which GitHub leaves out unless bash is named
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false # what is published does not depend on what another run left
+      - name: The tag, the package and the changelog name the same version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v$(uv version --short)"
+          grep --fixed-strings "## [${TAG#v}]" CHANGELOG.md
+      - run: sudo apt-get update && sudo apt-get install --yes ninja-build valgrind
+      - run: make setup
+      - run: make check
+      - run: uv build
+      - name: The wheel brings every component
+        run: |
+          uv run --no-sync edgeforge doctor > before.txt
+          uv pip install --no-deps --reinstall dist/*.whl
+          cd dist && ../.venv/bin/edgeforge doctor | diff ../before.txt -
+      - run: make image
+      # The release attaches all of dist/, so every hash of the list has its file. The image goes to the registry
+      - name: Gather what is published, with its hashes
+        run: |
+          gzip --to-stdout build/image.tar > image.tar.gz
+          cd dist
+          sha256sum -- *.whl *.tar.gz | tee SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Take the notes from the changelog
+        env:
+          HEADING: ${{ github.ref_type == 'tag' && github.ref_name || 'vUnreleased' }}
+        run: |
+          awk -v heading="## [${HEADING#v}]" '/^## / { inside = index($0, heading) == 1; next } inside' CHANGELOG.md > notes.md
+          grep --quiet '[^[:space:]]' notes.md
+          cat notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/
+            image.tar.gz
+            notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # to create the release
+      packages: write # to publish the image
+      id-token: write # to sign where all this comes from
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - run: sha256sum --check SHA256SUMS
+        working-directory: dist
+      - name: Publish the image
+        id: image
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          name="${IMAGE,,}"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker load --input image.tar.gz
+          docker tag edgeforge "$name:${TAG#v}"
+          docker push "$name:${TAG#v}"
+          digest="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$name:${TAG#v}")"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/edgeforge-*
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: Create the release
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md
