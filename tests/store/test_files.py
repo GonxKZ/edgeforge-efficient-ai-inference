@@ -93,8 +93,24 @@ def test_a_manifest_cannot_point_outside(untrained: Checkpoint, folders: Folders
     kept = keep(untrained, folders.store)
     text = (kept.root / "manifest.json").read_text(encoding="utf-8")
     (kept.root / "manifest.json").write_text(text.replace('"weights.', '"../weights.'), encoding="utf-8")
-    with pytest.raises(ValueError, match="leaves its folder"):
+    with pytest.raises(CorruptFile, match="leaves its folder"):
         open_checkpoint(kept.root)
+
+
+@pytest.mark.parametrize("size", [0, 40])
+def test_a_manifest_that_was_cut_says_what_to_delete(untrained: Checkpoint, folders: Folders, size: int) -> None:
+    kept = remember(folders.store, "key", keep(untrained, folders.store))
+    with (kept.root / "manifest.json").open("rb+") as stream:
+        stream.truncate(size)
+    with pytest.raises(CorruptFile, match=f"delete {kept.root} to build it again"):
+        recall(folders.store, "key", Checkpoint)
+
+
+def test_nobody_is_told_to_delete_a_folder_that_the_store_did_not_make(tmp_path: Path) -> None:
+    (tmp_path / "manifest.json").write_text('{"name": "a web page"}', encoding="utf-8")
+    with pytest.raises(CorruptFile, match=r"manifest\.json cannot be read") as refused:
+        open_checkpoint(tmp_path)
+    assert "to build it again" not in str(refused.value)
 
 
 def test_what_was_built_once_is_found_by_its_key(untrained: Checkpoint, folders: Folders) -> None:
@@ -109,10 +125,18 @@ def test_what_was_built_once_is_found_by_its_key(untrained: Checkpoint, folders:
 def test_only_a_hash_is_a_place_in_the_store(folders: Folders, name: str) -> None:
     with pytest.raises(ValueError, match="not a SHA-256"):
         place(folders.store, name)
-    (folders.store / "keys").mkdir(parents=True)
-    (folders.store / "keys" / "key").write_text(name, encoding="utf-8")
-    with pytest.raises(ValueError, match="not a SHA-256"):
-        recall(folders.store, "key", Checkpoint)
+
+
+@pytest.mark.parametrize(
+    "note", [b"", b"../../elsewhere", b"a" * 63, b"\xff" * 64], ids=["empty", "way", "cut", "bytes"]
+)
+def test_a_note_that_is_not_a_hash_counts_as_none(untrained: Checkpoint, folders: Folders, note: bytes) -> None:
+    """A power cut can leave it empty. What it said is built again, and the note is written again."""
+    kept = remember(folders.store, "key", keep(untrained, folders.store))
+    (folders.store / "keys" / "key").write_bytes(note)
+    assert recall(folders.store, "key", Checkpoint) is None
+    remember(folders.store, "key", kept)
+    assert recall(folders.store, "key", Checkpoint) == kept
 
 
 def test_a_full_disk_leaves_nothing_behind(

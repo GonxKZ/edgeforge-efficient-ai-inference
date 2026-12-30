@@ -67,11 +67,12 @@ def remember[T: (Artifact, Checkpoint)](store: Path, key: str, item: T) -> T:
 
 
 def recall[T: (Artifact, Checkpoint)](store: Path, key: str, kind: type[T]) -> T | None:
+    """Return what was built like this, or None. A note that a power cut left empty says as much as no note."""
     note = store / "keys" / key
-    if not note.exists():
+    found = note.read_text(encoding="utf-8", errors="replace") if note.exists() else ""
+    if not SHA256.fullmatch(found) or not (store / found).exists():  # somebody deleted the item and left the note
         return None
-    root = place(store, note.read_text(encoding="utf-8"))
-    return _open(kind, root) if root.exists() else None  # somebody deleted the item and left the note
+    return _open(kind, store / found)
 
 
 def _inside(root: Path) -> set[Path]:
@@ -84,11 +85,16 @@ def _inside(root: Path) -> set[Path]:
 
 
 def _open[T: (Artifact, Checkpoint)](kind: type[T], root: Path) -> T:
-    item = serde.loads(kind, (root / "manifest.json").read_bytes())
+    mine = SHA256.fullmatch(root.name) is not None
+    try:
+        item = serde.loads(kind, (root / "manifest.json").read_bytes())
+    except serde.Unreadable as error:
+        advice = f"; delete {root} to build it again" if mine else ""  # the folder could be of something else
+        raise CorruptFile(f"{root / 'manifest.json'} cannot be read: {error}{advice}") from error
     for known in item.files:
         if not (root / known.path).is_file() or record(root, known.path) != known:
             raise CorruptFile(f"{known.path} does not match its hash; delete {root} to build it again")
-    if SHA256.fullmatch(root.name) and item.sha256 != root.name:
+    if mine and item.sha256 != root.name:
         raise CorruptFile(f"the manifest does not match the name of its folder; delete {root} to build it again")
     if extra := _inside(root) - {Path("manifest.json"), *(Path(known.path) for known in item.files)}:
         raise CorruptFile(f"{min(extra)} is not in the manifest, and the model could read it: take it out of {root}")

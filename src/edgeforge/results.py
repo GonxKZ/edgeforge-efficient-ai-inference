@@ -20,4 +20,7 @@ def load[T](folder: Path, name: str, kind: type[T]) -> tuple[T, ...]:
     path = folder / f"{name}.json"
     if not path.exists():
         return ()
-    return tuple(serde.rebuild(kind, item) for item in cast(list[Json], json.loads(path.read_text(encoding="utf-8"))))
+    try:
+        return tuple(serde.rebuild(kind, item) for item in cast(list[Json], json.loads(path.read_bytes())))
+    except ValueError as error:
+        raise serde.Unreadable(f"{path}: {error}") from error

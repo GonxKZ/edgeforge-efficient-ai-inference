@@ -119,7 +119,7 @@ Tres carpetas, y cada una se puede cambiar con una variable de entorno:
 
 `EDGEFORGE_HOME` cambia el `.edgeforge` de las dos primeras. No hay más configuración global.
 
-**En el almacén** cada elemento es una carpeta con el nombre de su huella, sus archivos y un `manifest.json`. La huella cubre los archivos y todo lo que el manifiesto dice del modelo; quedan fuera el nombre de la variante, dónde está y cuándo se hizo. En `keys/` hay una nota por cada forma de construir algo, con la huella de lo que salió; dentro de esa clave va la **revisión** del componente y la de la familia, así que subirla obliga a construir de nuevo. `training/` guarda la curva de cada entrenamiento.
+**En el almacén** cada elemento es una carpeta con el nombre de su huella, sus archivos y un `manifest.json`. La huella cubre los archivos y todo lo que el manifiesto dice del modelo; quedan fuera el nombre de la variante, dónde está y cuándo se hizo. En `keys/` hay una nota por cada forma de construir algo, con la huella de lo que salió; dentro de esa clave va la **revisión** del componente y la de la familia, así que subirla obliga a construir de nuevo. Una nota vacía, que es lo que puede dejar un apagón, vale lo mismo que ninguna. `training/` guarda la curva de cada entrenamiento.
 
 **En los resultados** cada experimento tiene su carpeta:
 
