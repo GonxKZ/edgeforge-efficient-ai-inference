@@ -6,11 +6,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
+from onnx import StringStringEntryProto
 
 from edgeforge import registry
 from edgeforge.contracts.arrays import Json
-from edgeforge.contracts.artifact import Checkpoint, Step
-from edgeforge.contracts.compression import TransformRequest, TransformResult
+from edgeforge.contracts.artifact import Artifact, Checkpoint, Step
+from edgeforge.contracts.compression import RecipeRequest, TransformRequest, TransformResult
 from edgeforge.contracts.experiment import ExperimentSpec
 from edgeforge.contracts.family import Network
 from edgeforge.contracts.plugin import PluginKind, PluginSpec
@@ -19,8 +20,10 @@ from edgeforge.contracts.training import Budget
 from edgeforge.contracts.variant import CalibrationSpec, VariantSpec
 from edgeforge.experiment import build
 from edgeforge.experiment.build import Bench, Refused, made
+from edgeforge.recipes.onnx_float.recipe import OnnxFloat
+from edgeforge.recipes.onnx_static.recipe import OnnxStatic
 from edgeforge.serde import Unreadable
-from edgeforge.store.files import CorruptFile
+from edgeforge.store.files import CorruptFile, record
 from edgeforge.training import loop
 from edgeforge.transforms.magnitude.transform import Magnitude
 
@@ -97,6 +100,36 @@ def test_raising_a_revision_makes_it_again(
         monkeypatch.setattr(registry, "catalogue", catalogue)
         made(bench, variant, 0)
         assert trained == repeated
+
+
+def test_a_file_is_made_again_when_the_one_it_comes_from_changes(
+    bench: Bench, spec: ExperimentSpec, trained: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever changes the recipe in floating point does not have to know who starts from its file."""
+    bases: list[Artifact | None] = []
+    static, plain, cards = OnnxStatic.build, OnnxFloat.build, registry.catalogue
+
+    def noted(self: OnnxStatic, request: RecipeRequest) -> Artifact:
+        bases.append(request.base)
+        return static(self, request)
+
+    def changed(self: OnnxFloat, request: RecipeRequest) -> Artifact:
+        built = plain(self, request)
+        with (built.root / "main.onnx").open("ab") as stream:
+            stream.write(StringStringEntryProto(key="k", value="v").SerializeToString())
+        return replace(built, files=tuple(record(built.root, file.path) for file in built.files))
+
+    def catalogue(kind: PluginKind) -> dict[str, PluginSpec]:
+        return {n: replace(card, revision=2 if n == "onnx_float" else 1) for n, card in cards(kind).items()}
+
+    monkeypatch.setattr(OnnxStatic, "build", noted)
+    for _ in range(2):
+        made(bench, spec.variants[1], 0)
+    assert len(bases) == 1
+    monkeypatch.setattr(OnnxFloat, "build", changed)
+    monkeypatch.setattr(registry, "catalogue", catalogue)
+    made(bench, spec.variants[1], 0)
+    assert len({base.sha256 for base in bases if base is not None}) == 2
 
 
 def test_only_a_technique_that_calibrates_sees_the_calibration(

@@ -176,7 +176,8 @@ def exported(bench: Bench, variant: VariantSpec, checkpoint: Checkpoint) -> Arti
     """Write the file of a checkpoint with the recipe of the variant. All of them start from the one in FP32."""
     base = None if variant.recipe == FLOAT else exported(bench, in_float(variant), checkpoint)
     wanted = replace(variant, name="", transforms=(), engines=())  # what does not change the file
-    key = _key(PluginKind.RECIPE, variant.recipe.name, variant.family, checkpoint=checkpoint.sha256, variant=wanted)
+    source = {"checkpoint": checkpoint.sha256, "base": base and base.sha256}
+    key = _key(PluginKind.RECIPE, variant.recipe.name, variant.family, **source, variant=wanted)
     if (known := recall(bench.store, key, Artifact)) is not None:
         return known
     LOG.info("%s: writing the file with %s", variant.name, variant.recipe.name)

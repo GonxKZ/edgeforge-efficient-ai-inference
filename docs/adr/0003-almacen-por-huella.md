@@ -10,7 +10,7 @@ Entrenar una red y escribir sus variantes lleva horas, así que una tanda cortad
 
 Pesos y archivos de motor viven en carpetas que se llaman como su SHA-256. La huella cubre cada archivo y lo que el manifiesto dice del modelo: qué capas se cuantizaron, cuáles no y por qué, y si se volvió a entrenar. Quedan fuera el nombre de la variante, la carpeta y la fecha, de manera que dos experimentos que llegan al mismo archivo lo comparten. Abrir una carpeta comprueba cada byte.
 
-Aparte, una nota en `keys/` une **cómo se construyó** con lo que salió. Su nombre es la huella de la petición entera: la familia, la semilla, los pesos de partida, la precisión, la calibración, los parámetros y la **revisión** del componente y de la familia. Quien cambia una receta sube su revisión, y todo lo que salió de ella se construye otra vez.
+Aparte, una nota en `keys/` une **cómo se construyó** con lo que salió. Su nombre es la huella de la petición entera: la familia, la semilla, los pesos de partida, la precisión, la calibración, los parámetros y la **revisión** del componente y de la familia. Las recetas que parten del archivo en FP32 llevan también la huella de ese archivo. Así, quien cambia una receta sube su revisión, y todo lo que salió de ella se construye otra vez, sin tener que saber qué otras recetas la usan.
 
 ## Qué se consigue y qué cuesta
 
