@@ -48,10 +48,13 @@ jobs:
           uv pip install --no-deps --reinstall dist/*.whl
           cd dist && ../.venv/bin/edgeforge doctor | diff ../before.txt -
       - run: make image
+      # The release attaches all of dist/, so every hash of the list has its file. The image goes to the registry
       - name: Gather what is published, with its hashes
         run: |
-          gzip --to-stdout build/image.tar > dist/image.tar.gz
-          cd dist && sha256sum -- *.whl *.tar.gz | tee SHA256SUMS
+          gzip --to-stdout build/image.tar > image.tar.gz
+          cd dist
+          sha256sum -- *.whl *.tar.gz | tee SHA256SUMS
+          sha256sum --check SHA256SUMS
       - name: Take the notes from the changelog
         env:
           HEADING: ${{ github.ref_type == 'tag' && github.ref_name || 'vUnreleased' }}
@@ -64,6 +67,7 @@ jobs:
           name: release
           path: |
             dist/
+            image.tar.gz
             notes.md
           if-no-files-found: error
           retention-days: 7
@@ -95,7 +99,7 @@ jobs:
         run: |
           name="${IMAGE,,}"
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
-          docker load --input dist/image.tar.gz
+          docker load --input image.tar.gz
           docker tag edgeforge "$name:${TAG#v}"
           docker push "$name:${TAG#v}"
           digest="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$name:${TAG#v}")"
@@ -112,6 +116,4 @@ jobs:
       - name: Create the release
         env:
           GH_REPO: ${{ github.repository }}
-        run: >-
-          gh release create "$TAG" dist/*.whl dist/edgeforge-*.tar.gz dist/SHA256SUMS
-          --verify-tag --title "$TAG" --notes-file notes.md
+        run: gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md
