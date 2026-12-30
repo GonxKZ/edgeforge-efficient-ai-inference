@@ -21,18 +21,32 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return folder
 
 
-def test_a_command_keeps_its_paths_only_inside_the_working_folder(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    given = ["compare", f"{home}/project/configs/a.toml", "../secret plans/b.toml", f"--out={home}/c", "seeds=1/2", "x"]
-    monkeypatch.setattr(sys, "argv", ["/usr/bin/edgeforge", *given])
-    assert provenance.stamp(started=time.time()).command == (
-        "edgeforge",
-        "compare",
-        "configs/a.toml",
-        "b.toml",
-        "--out=c",
-        "seeds=1/2",
-        "x",
-    )
+@pytest.mark.parametrize(
+    ("given", "shown"),
+    [
+        ("compare", "compare"),
+        ("{home}/project/configs/a.toml", "configs/a.toml"),
+        ("../secret plans/b.toml", "b.toml"),
+        ("--out={home}/c", "--out=c"),
+        ("seeds=1/2", "seeds=1/2"),
+        ("--out=/media/lovelace/a=b", "--out=a=b"),
+        ("file://{home}/models/main.onnx", "main.onnx"),
+        ("https://example.org/a/b.bin", "https://example.org/a/b.bin"),
+    ],
+)
+def test_a_command_keeps_its_paths_only_inside_the_working_folder(
+    home: Path, monkeypatch: pytest.MonkeyPatch, given: str, shown: str
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["/usr/bin/edgeforge", given.format(home=home)])
+    assert provenance.stamp(started=time.time()).command == ("edgeforge", shown)
+
+
+def test_an_order_from_the_root_of_the_disk_does_not_tell_whose_it_is(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir("/")
+    monkeypatch.setattr(sys, "argv", ["edgeforge", f"{home}/a.toml", str(home / "b.toml").removeprefix("/")])
+    assert provenance.stamp(started=time.time()).command == ("edgeforge", "a.toml", "b.toml")
 
 
 @pytest.mark.parametrize(
@@ -42,6 +56,15 @@ def test_a_command_keeps_its_paths_only_inside_the_working_folder(home: Path, mo
         ("cannot open {home}/project-2/main.onnx", "cannot open main.onnx"),
         ("File '/opt/venv/lib/torch/onnx.py', line 3", "File 'onnx.py', line 3"),
         ("read https://example.org/a/b.bin and/or stop", "read https://example.org/a/b.bin and/or stop"),
+        ("file://{home}/models/main.onnx", "main.onnx"),
+        ("file:///home/ada/models/main.onnx", "main.onnx"),
+        ("open file://localhost/home/ada/main.onnx failed", "open main.onnx failed"),
+        ("sqlite:////home/ada/main.db", "sqlite:main.db"),
+        ("//home//ada/main.onnx", "main.onnx"),
+        ("/media/ada/Disco externo/modelos/main.onnx", "main.onnx"),
+        ("'/media/ada/Ada's disk/a (1)/b.py', line 3", "'b.py', line 3"),
+        ("/media/ada/a b/main.onnx, because the input/output differ", "main.onnx, because the input/output differ"),
+        ("copy /media/ada/a b/x to {home}/c/y", "copy x to y"),
     ],
 )
 def test_a_message_does_not_tell_where_things_are(home: Path, message: str, shown: str) -> None:

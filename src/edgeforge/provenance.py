@@ -15,6 +15,13 @@ from edgeforge.contracts.artifact import Provenance
 PACKAGES = ("edgeforge", "numpy", "torch", "torchao", "onnx", "onnxruntime", "onnxruntime-gpu", "openvino", "tensorrt")
 CODE = (":/src", ":/native", ":/cmake", ":/CMakeLists.txt", ":/pyproject.toml", ":/uv.lock")
 
+# The name of a folder can have spaces, and the sentence can have another slash after the path: "/a b/c.onnx and/or".
+# What looks like a file ends the path. `++` never goes back to try again, or a long message would take forever.
+_WORD = r"(?:[^\s/:'\"]|(?<=\w)'(?=\w))++"
+_FILE = r"[^\s/]*\.[A-Za-z]\w*+[^\w\s/]*\s"
+_FOLDERS = rf"(?:(?:(?!{_FILE}){_WORD} ++)*+(?!~/){_WORD}/++)+"
+_OUTSIDE = re.compile(rf"(?P<url>\b(?!file:)\w+://[^\s/]\S*)|(?<![\w.~/])(?:file://[^\s/]*)?~?/++{_FOLDERS}")
+
 
 def _git(*arguments: str) -> str | None:
     """Ask the repository of this file, which is not always the one of the folder where the order is given."""
@@ -61,16 +68,17 @@ def public(text: str) -> str:
     for folder, shown in ((Path.cwd(), "."), (Path.home(), "~")):
         if len(folder.parts) > 1:
             text = re.sub(rf"{re.escape(str(folder))}(?![\w.-])", shown, text)
-    return re.sub(r"(?<![\w.~/])~?/(?:[^\s/:'\"]+/)+", "", text)
+    return _OUTSIDE.sub(lambda found: found["url"] or "", text)
 
 
 def _argument(argument: str) -> str:
     """Write a path as it is seen from the working folder, and only its name if it is anywhere else."""
     option, sign, value = argument.rpartition("=")
-    if "/" not in value:
-        return argument
+    if "/" not in value or "://" in value:
+        return public(argument)
     path, here = Path(value).resolve(), Path.cwd()
-    return f"{option}{sign}{path.relative_to(here) if path.is_relative_to(here) else path.name}"
+    inside = len(here.parts) > 1 and path.is_relative_to(here)  # a timer gives its orders from the root of the disk
+    return f"{option}{sign}{path.relative_to(here) if inside else path.name}"
 
 
 def versions() -> dict[str, str]:
