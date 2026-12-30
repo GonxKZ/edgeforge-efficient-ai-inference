@@ -73,6 +73,7 @@ def answers(table: Answers, gained: int, lost: int, n: int) -> tuple[QualityTabl
         (30, 0, 1000, Verdict.ACCEPTED),
         (0, 0, 20, Verdict.INSUFFICIENT),
         (0, 10, 1000, Verdict.INSUFFICIENT),
+        (0, 12, 1000, Verdict.INSUFFICIENT),  # it lost more than the margin, and that could still be bad luck
     ],
 )
 def test_the_three_verdicts(table: Answers, gained: int, lost: int, n: int, verdict: Verdict) -> None:

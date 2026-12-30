@@ -55,10 +55,15 @@ def test_every_measure_must_pass(table: Answers, cell: Cell, policy: GatePolicy)
     both = replace(policy, suites=(*policy.suites, SuitePolicy("robust", 0.005, 0.01)))
     first = table([True] * 1000)
     second = table([True] * 1000, replace(first.suite, name="robust"))
-    broken = table([False] * 500 + [True] * 500, second.suite)
+    worse, broken = (table([False] * wrong + [True] * (1000 - wrong), second.suite) for wrong in (3, 500))
     plain = scored(cell("fp32"), first, second)
-    assert decide(both, plain, scored(cell("int8"), first, second)).verdict is Verdict.ACCEPTED
-    assert decide(both, plain, scored(cell("int8"), first, broken)).verdict is Verdict.REJECTED
+    for answers, verdict, grade in (
+        (second, Verdict.ACCEPTED, "equivalent"),
+        (worse, Verdict.ACCEPTED, "acceptable"),
+        (broken, Verdict.REJECTED, None),
+    ):
+        found = decide(both, plain, scored(cell("int8"), first, answers))
+        assert (found.verdict, found.grade) == (verdict, grade)
     with pytest.raises(NotPaired, match="'robust'"):
         decide(both, scored(cell("fp32"), first), scored(cell("int8"), first, second))
 

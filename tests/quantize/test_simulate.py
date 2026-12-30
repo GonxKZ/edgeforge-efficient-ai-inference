@@ -7,7 +7,7 @@ import pytest
 import torch
 from torch import nn
 
-from edgeforge.contracts.precision import DType
+from edgeforge.contracts.precision import DType, QuantParams
 from edgeforge.quantize.params import affine, dequantize, quantize, symmetric
 from edgeforge.quantize.simulate import fake_quantize, simulate
 
@@ -17,6 +17,14 @@ def test_it_gives_the_numbers_of_the_file() -> None:
     for params in (affine(-2.0, 2.5), symmetric(values, axis=0), symmetric(values, bits=4)):
         imitated = fake_quantize(torch.from_numpy(values), params, axis=0).numpy()
         np.testing.assert_allclose(imitated, dequantize(quantize(values, params), params), rtol=1e-6)
+
+
+@pytest.mark.parametrize("params", [symmetric(127), affine(-127, 128)], ids=["weights", "inputs"])
+def test_a_half_goes_to_the_even_number_as_in_the_file(params: QuantParams) -> None:
+    halves, even = np.arange(-2.5, 3, dtype=np.float32), [-2, -2, 0, 0, 2, 2]
+    assert params.scale == 1
+    assert fake_quantize(torch.from_numpy(halves), params).tolist() == even
+    assert dequantize(quantize(halves, params), params).tolist() == even
 
 
 def test_the_gradient_passes_inside_the_range_and_stops_outside() -> None:

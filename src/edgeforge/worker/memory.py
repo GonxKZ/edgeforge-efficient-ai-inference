@@ -1,4 +1,8 @@
-"""Resident memory of this process, read from /proc without special permissions."""
+"""Resident memory of this process, read from /proc without special permissions.
+
+The kernel adds up what each processor has counted only from time to time, so two readings of the same
+memory can differ in a megabyte or two.
+"""
 
 from pathlib import Path
 

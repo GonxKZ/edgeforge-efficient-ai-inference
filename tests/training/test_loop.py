@@ -1,6 +1,7 @@
 """One loop: what it promises to a technique and to its control."""
 
 from dataclasses import replace
+from math import inf
 
 import pytest
 import torch
@@ -15,17 +16,18 @@ BUDGET = Budget(steps=4, batch_size=8, learning_rate=0.01, autocast=DType.FP32)
 
 
 class Witness:
-    """A hook that writes down when it is called."""
+    """A hook that writes down when it is called and, if it is asked to, makes the loss infinite in one step."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, breaks: int | None = None) -> None:
         self.calls: list[str] = []
+        self.breaks = breaks
 
     def on_start(self, module: nn.Module, budget: Budget) -> None:
         self.calls.append("start")
 
     def loss(self, outputs: tuple[torch.Tensor, ...], batch: TorchBatch, task_loss: torch.Tensor) -> torch.Tensor:
         self.calls.append("loss")
-        return task_loss
+        return task_loss * inf if self.calls.count("loss") - 1 == self.breaks else task_loss
 
     def after_step(self, module: nn.Module, step: int) -> None:
         self.calls.append(f"after {step}")
@@ -69,6 +71,15 @@ def test_frozen_weights_stay_as_they_were() -> None:
 def test_a_training_that_diverges_does_not_leave_a_network() -> None:
     with pytest.raises(FloatingPointError, match="diverged"):
         trained(replace(BUDGET, learning_rate=1e30))
+
+
+def test_a_long_training_writes_down_some_steps_and_always_the_last_one() -> None:
+    synthetic, budget = family("synthetic"), replace(BUDGET, steps=42)
+    module = synthetic.network().build("tiny", seed=0)
+    record = fit(synthetic, module, budget, seed=0, device="cpu")
+    assert [step for step, _ in record.loss_curve] == [*range(0, 42, 2), 41]
+    with pytest.raises(FloatingPointError, match="the loss of step 41"):
+        fit(synthetic, module, budget, seed=0, device="cpu", hooks=(Witness(breaks=41),))
 
 
 @pytest.mark.parametrize(
