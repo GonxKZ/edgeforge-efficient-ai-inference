@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from pydantic import TypeAdapter, ValidationError
+from pydantic_core import to_jsonable_python
 
 from edgeforge.contracts.arrays import Json
 
@@ -17,7 +18,8 @@ class Unreadable(ValueError):
 
 
 def dumps(value: object, *, indent: int | None = 2) -> bytes:
-    return TypeAdapter(type(value)).dump_json(value, indent=indent)
+    """Write JSON that `loads` reads. It has no infinity, and a number that is not finite is an error."""
+    return json.dumps(to_jsonable_python(value), indent=indent, ensure_ascii=False, allow_nan=False).encode()
 
 
 def loads[T](kind: type[T], document: bytes) -> T:
@@ -39,7 +41,7 @@ def plain(value: object) -> Json:
 
 
 def rebuild[T](kind: type[T], value: Json) -> T:
-    return loads(kind, json.dumps(value).encode())
+    return loads(kind, json.dumps(value, allow_nan=False).encode())
 
 
 def fingerprint(value: object) -> str:

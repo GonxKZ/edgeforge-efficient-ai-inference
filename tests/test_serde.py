@@ -1,6 +1,7 @@
 """JSON and TOML never lose or ignore anything in silence."""
 
 import json
+import math
 import random
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from hypothesis import strategies as st
 
 from edgeforge import serde
 from edgeforge.contracts.arrays import Json
-from edgeforge.contracts.quality import GatePolicy
+from edgeforge.contracts.quality import GatePolicy, Interval
 from edgeforge.contracts.variant import VariantSpec
 
 POLICY = """
@@ -56,6 +57,16 @@ def test_a_key_that_nobody_reads_is_an_error(tmp_path: Path, text: str, where: s
 def test_the_message_says_which_file_and_which_key(tmp_path: Path, text: str, where: str) -> None:
     with pytest.raises(serde.Unreadable, match=rf"file\.toml: .*{where}"):
         serde.load_toml(GatePolicy, written(tmp_path, text))
+
+
+@pytest.mark.parametrize("wrong", [math.nan, math.inf, -math.inf])
+def test_a_number_that_json_does_not_have_is_refused(tmp_path: Path, wrong: float) -> None:
+    """Written as `null`, nobody could read the record again."""
+    for record in (Interval(wrong, 0.0, 1.0), {"margins": [wrong]}):
+        with pytest.raises(ValueError, match="not JSON compliant"):
+            serde.dumps(record)
+    with pytest.raises(serde.Unreadable, match=r"file\.toml: .*not JSON compliant"):
+        serde.load_toml(GatePolicy, written(tmp_path, POLICY.replace("20.0", str(wrong))))
 
 
 def test_defaults_are_filled_and_written() -> None:
