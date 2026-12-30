@@ -117,6 +117,14 @@ def test_the_same_tensor_in_two_inputs_is_refused(tmp_path: Path) -> None:
         exporter.export(replace(source, example=(words, key, key)), tmp_path)
 
 
+def test_a_network_that_does_not_answer_with_numbers_is_refused() -> None:
+    """No engine could be compared with it. A training that diverged leaves one."""
+    source = mixer()
+    torch.nn.init.constant_(source.module.get_parameter("head.bias"), torch.nan)
+    with pytest.raises(FloatingPointError, match="finite"):
+        exporter.answers(source, given(2, 5))
+
+
 def test_folding_the_normalization_does_not_change_the_answer() -> None:
     source = mixer()
     inputs = tuple(torch.from_numpy(part) for part in given(4, 5).values())

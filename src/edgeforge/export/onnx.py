@@ -181,12 +181,15 @@ def share_weights(folder: Path, graphs: Sequence[str]) -> tuple[str, ...]:
 
 
 def answers(source: GraphSource, inputs: TensorMap, *, device: str = "cpu") -> dict[str, NDArray[np.float32]]:
-    """Run the module of a graph from NumPy to NumPy."""
+    """Run the module of a graph from NumPy to NumPy. Its answers say who is right, so they must be numbers."""
     module = source.module.to(device)
     with torch.inference_mode():
         answer = module(*(torch.as_tensor(inputs[t.name]).to(device) for t in source.inputs))
     outputs = cast(tuple[torch.Tensor, ...], answer if isinstance(answer, tuple) else (answer,))
-    return {t.name: o.float().cpu().numpy() for t, o in zip(source.outputs, outputs, strict=True)}
+    found = {t.name: o.float().cpu().numpy() for t, o in zip(source.outputs, outputs, strict=True)}
+    if not all(np.isfinite(value).all() for value in found.values()):
+        raise FloatingPointError("the network does not answer with finite numbers: nothing can be compared with it")
+    return found
 
 
 def _spread(wide: int) -> NDArray[np.int64]:

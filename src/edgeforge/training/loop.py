@@ -68,6 +68,8 @@ def fit(
             hook.after_step(module, step)
         if step % max(1, budget.steps // 20) == 0 or step == budget.steps - 1:
             curve.append((step, float(loss.detach())))
+            if not math.isfinite(curve[-1][1]):
+                raise FloatingPointError(f"the training diverged: the loss of step {step} is not a finite number")
     return TrainingRecord(
         budget=budget,
         seed=seed,

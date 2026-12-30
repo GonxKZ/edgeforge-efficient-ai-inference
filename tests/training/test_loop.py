@@ -66,6 +66,11 @@ def test_frozen_weights_stay_as_they_were() -> None:
     assert torch.equal(frozen, before)
 
 
+def test_a_training_that_diverges_does_not_leave_a_network() -> None:
+    with pytest.raises(FloatingPointError, match="diverged"):
+        trained(replace(BUDGET, learning_rate=1e30))
+
+
 @pytest.mark.parametrize(
     "change",
     [{"optimizer": "sgd"}, {"schedule": "constant"}, {"warmup_steps": 2}, {"autocast": DType.BF16}, {"steps": 0}],
