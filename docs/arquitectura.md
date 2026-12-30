@@ -95,13 +95,13 @@ Cada componente vive en una carpeta con un `plugin.py` que dice quién es sin ca
 | `partial` | entre el 5 y el 95 % |
 | `converted` | menos del 5 %: el motor calculó en otro tipo y no avisó |
 | `unverified` | contesta bien, pero el motor no dice en qué tipo |
-| `wrong` | contesta, y no lo que dice el archivo; por ejemplo, porque un número no cabe en 16 bits y sale infinito |
+| `wrong` | contesta, y no lo que dice el archivo; por ejemplo, porque un número no cabe en 16 bits y sale infinito, aunque solo pase con un ejemplo de mil |
 | `rejected` | no se pudo construir o abrir; el mensaje dice por qué |
 | `crashed` | el proceso murió |
 | `untested` | falta su biblioteca en este equipo |
 | `simulated` | lo calculó PyTorch imitando la aritmética: vale para la calidad y no para la velocidad |
 
-Las operaciones pesadas son las convoluciones, los productos de matrices y la atención. Las que el propio archivo deja en coma flotante no cuentan en contra del motor.
+Las operaciones pesadas son las convoluciones, los productos de matrices y la atención. Las que el propio archivo deja en coma flotante no cuentan en contra del motor. Si una celda se para después de la traza, su fila conserva los núcleos y los decibelios que ya se habían leído.
 
 La respuesta que un archivo debe dar viaja con él. `reference.npz` trae dieciséis entradas, lo que contestan esos mismos pesos en FP32 y, si hay algo cuantizado, lo que PyTorch calcula con las mismas escalas. Contra eso se juzga al motor: un modelo con pocos bits puede alejarse mucho del original en un motor que funciona perfectamente.
 

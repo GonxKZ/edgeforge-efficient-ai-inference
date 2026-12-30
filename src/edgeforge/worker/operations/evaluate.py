@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from edgeforge.contracts.arrays import Predictor, TensorMap
+from edgeforge.contracts.engine import NotFinite
 from edgeforge.contracts.quality import HoldoutPermit, Split
 from edgeforge.contracts.worker import OpenCell
 from edgeforge.quality import holdout
@@ -33,7 +34,7 @@ def _finite(predict: Predictor) -> Predictor:
     def asked(inputs: TensorMap) -> TensorMap:
         answer = predict(inputs)
         if wrong := [name for name, value in answer.items() if not np.isfinite(value).all()]:
-            raise ValueError(f"the engine does not answer with finite numbers: {', '.join(wrong)}")
+            raise NotFinite(f"the engine does not answer with finite numbers: {', '.join(wrong)}")
         return answer
 
     return asked

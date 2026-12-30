@@ -125,7 +125,8 @@ def test_a_broken_recipe_and_an_engine_that_dies_do_not_stop_the_others(
     refused = replace(int8, name="refused", precision=Precision(DType.BF16, DType.BF16))
     dies = EngineSpec(Step("faulty", {"fault": "dies", "after": 5}))
     overflows = EngineSpec(Step("faulty", {"fault": "overflows"}), name="overflows")
-    asked = replace(spec, name="faults", variants=(plain, broken, refused, int8), engines=(dies, overflows, ORT))
+    later = EngineSpec(Step("faulty", {"fault": "overflows", "after": 5}), name="later")
+    asked = replace(spec, name="faults", variants=(plain, broken, refused, int8), engines=(dies, overflows, later, ORT))
     folder = run_experiment(asked, policy, shared)
     found = cells(folder)
     assert found["broken", "onnxruntime-cpu"].outcome is Outcome.REJECTED
@@ -135,7 +136,12 @@ def test_a_broken_recipe_and_an_engine_that_dies_do_not_stop_the_others(
     assert found["int8", "faulty-cpu"].outcome is Outcome.CRASHED
     assert "exit code -9 during 'evaluate'" in (found["int8", "faulty-cpu"].error or "")
     assert found["int8", "overflows"].outcome is Outcome.WRONG
+    assert found["int8", "later"].outcome is Outcome.WRONG  # the sixteen examples of the file came out well
+    assert "finite numbers: logits" in (found["int8", "later"].error or "")
     assert found["int8", "onnxruntime-cpu"].outcome is Outcome.NATIVE
+    for label in ("faulty-cpu", "later"):  # what the trace said is not lost with what came after
+        assert found["int8", label].kernels == found["int8", "onnxruntime-cpu"].kernels
+        assert found["int8", label].fidelity == found["int8", "onnxruntime-cpu"].fidelity
     assert [(d.cell.variant, d.cell.target.label) for d in decisions(folder)] == [("int8", "onnxruntime-cpu")]
     assert exit_code(folder) == 2
 

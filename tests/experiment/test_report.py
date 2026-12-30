@@ -17,21 +17,27 @@ ENGINE = EngineSpec(Step("onnxruntime"))
 INFO = EngineInfo("onnxruntime", {}, {}, ("onnx",), (), {}, "none")
 
 
-def cell(variant: str) -> CellSpec:
-    return CellSpec(variant, "synthetic", "", ENGINE)
+def cell(variant: str, target: EngineSpec = ENGINE) -> CellSpec:
+    return CellSpec(variant, "synthetic", "", target)
 
 
 def row(
-    variant: str, outcome: Outcome = Outcome.NATIVE, *, error: str | None = None, sqnr_db: float = 30
+    variant: str,
+    outcome: Outcome = Outcome.NATIVE,
+    target: EngineSpec = ENGINE,
+    *,
+    error: str | None = None,
+    sqnr_db: float | None = 30,
 ) -> CellRecord:
-    fidelity = None if error else Fidelity(sqnr_db, 0.1, 1.0)
-    stamp = provenance.stamp(started=0.0)
-    return CellRecord(cell(variant), Precision(), outcome, {}, {}, {"Conv[fp32]": 2}, 0, fidelity, error, INFO, stamp)
+    fidelity, stamp = None if sqnr_db is None else Fidelity(sqnr_db, 0.1, 1.0), provenance.stamp(started=0.0)
+    ran = {"Conv[fp32]": 2}
+    return CellRecord(cell(variant, target), Precision(), outcome, {}, {}, ran, 0, fidelity, error, INFO, stamp)
 
 
-def judged(variant: str, verdict: Verdict, against: str = "fp32") -> GateDecision:
+def judged(variant: str, verdict: Verdict, against: str = "fp32", target: EngineSpec = ENGINE) -> GateDecision:
     check = CheckResult("stripes", "tango", Interval(0.0, -0.01, 0.01, 0.9), 0.05, 0.05, 1000, 0.0, None, verdict)
-    return GateDecision(cell(variant), cell(against), "", {}, Split.VALIDATION, None, (check,), 1, "")
+    split = Split.VALIDATION
+    return GateDecision(cell(variant, target), cell(against, target), "", {}, split, None, (check,), 1, "")
 
 
 @pytest.fixture
@@ -61,10 +67,26 @@ def test_the_exit_code_is_that_of_the_worst_variant(folder: Path, one: Verdict, 
 
 def test_a_message_never_breaks_the_table(folder: Path) -> None:
     long = "cannot open a|b\nsecond line " + "x" * 400
-    results.save(folder, "cells", [row("fp32", sqnr_db=EXACT), row("one", Outcome.REJECTED, error=long), row("two")])
+    refused = row("one", Outcome.REJECTED, error=long, sqnr_db=None)
+    results.save(folder, "cells", [row("fp32", sqnr_db=EXACT), refused, row("two")])
     lines = [line for line in markdown(folder).splitlines() if line.startswith("| ")]
     assert len(lines) == 5
     assert "| exact |" in lines[2]
     assert "rejected: cannot open a\\|b second line xxx" in lines[3]
     assert lines[3].count("x") < 300
     assert "| 30.0 |" in lines[4]
+
+
+@pytest.mark.parametrize(
+    ("found", "told"),
+    [
+        (row("one"), "native: 2 Conv[fp32]"),
+        (row("one", Outcome.WRONG, sqnr_db=12), "wrong: 12.0 dB from what the file should answer, with 2 Conv[fp32]"),
+        (row("one", Outcome.WRONG, error="NotFinite: logits"), "wrong: NotFinite: logits, with 2 Conv[fp32]"),
+        (row("one", Outcome.CRASHED, error="exit code -9"), "crashed: exit code -9, with 2 Conv[fp32]"),
+    ],
+    ids=["native", "wrong", "wrong after the trace", "dead after the trace"],
+)
+def test_a_row_says_why_and_with_what(folder: Path, found: CellRecord, told: str) -> None:
+    results.save(folder, "cells", [found])
+    assert f"| {told} | {found.fidelity.sqnr_db if found.fidelity else 0:.1f} |" in markdown(folder)

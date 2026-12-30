@@ -14,7 +14,16 @@ from tempfile import TemporaryDirectory
 from edgeforge import provenance, registry, results, serde
 from edgeforge.contracts.arrays import Json
 from edgeforge.contracts.artifact import Artifact, Step
-from edgeforge.contracts.engine import CellRecord, CellSpec, EngineInfo, ExecutionReport, Fidelity, Outcome, classify
+from edgeforge.contracts.engine import (
+    CellRecord,
+    CellSpec,
+    EngineInfo,
+    ExecutionReport,
+    Fidelity,
+    NotFinite,
+    Outcome,
+    classify,
+)
 from edgeforge.contracts.experiment import ExperimentSpec
 from edgeforge.contracts.plugin import PluginKind
 from edgeforge.contracts.precision import DType
@@ -160,7 +169,7 @@ def judged(run: Run, item: Item, cell: CellSpec, permit: HoldoutPermit | None) -
 
 def _opened(run: Run, item: Item, blank: CellRecord, permit: HoldoutPermit | None) -> tuple[CellRecord, Scored | None]:
     """Open the cell with the trace on and then ask it every example. Whatever stops it is its result."""
-    cell, artifact = blank.cell, item.artifact
+    cell, artifact, seen = blank.cell, item.artifact, blank
     if artifact is None:
         return replace(blank, outcome=Outcome.REJECTED, error=item.error), None
     if lacks := _lacks(cell.target):
@@ -174,9 +183,10 @@ def _opened(run: Run, item: Item, blank: CellRecord, permit: HoldoutPermit | Non
             return seen, None
         return seen, Scored(cell, {s.suite: _answers(run, cell, s.suite, permit) for s in run.policy.suites})
     except WorkerDied as error:
-        return replace(blank, outcome=Outcome.CRASHED, error=told(error)), None
+        return replace(seen, outcome=Outcome.CRASHED, error=told(error)), None
     except Exception as error:  # the same as with a recipe: the message is the result
-        return replace(blank, outcome=Outcome.REJECTED, error=told(error)), None
+        wrong = isinstance(error, WorkerError) and error.kind == NotFinite.__name__
+        return replace(seen, outcome=Outcome.WRONG if wrong else Outcome.REJECTED, error=told(error)), None
 
 
 def _traced(run: Run, record: CellRecord, artifact: Artifact) -> CellRecord:

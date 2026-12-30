@@ -81,11 +81,12 @@ def _loss(decision: GateDecision | None) -> str:
 
 
 def _ran(record: CellRecord) -> str:
-    found = record.fidelity
-    told = record.error or ", ".join(f"{count} {name}" for name, count in record.kernels.items())
-    if record.outcome is Outcome.WRONG and found is not None:
+    found, why = record.fidelity, record.error
+    if record.outcome is Outcome.WRONG and why is None and found is not None:
         right = found.sqnr_db if found.expected_db is None else found.expected_db
-        told = f"{right:.1f} dB from what the file should answer, with {told}"
+        why = f"{right:.1f} dB from what the file should answer"
+    kernels = ", ".join(f"{count} {name}" for name, count in record.kernels.items())
+    told = ", with ".join(part for part in (why, kernels) if part)
     told = told if len(told) <= LONGEST else f"{told[:LONGEST]}..."
     return f"{record.outcome.value}: {told}".removesuffix(": ")
 

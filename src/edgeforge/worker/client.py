@@ -21,7 +21,11 @@ SYSTEM_LIBRARIES = ("LD_LIBRARY_PATH", "CUDA_HOME")  # they hide a library that 
 
 
 class WorkerError(EngineError):
-    """The process answered with a failure."""
+    """The process answered with a failure. `kind` is the name of the class that it had there."""
+
+    def __init__(self, kind: str, message: str) -> None:
+        super().__init__(f"{kind}: {message}")
+        self.kind = kind
 
 
 class WorkerDied(EngineError):
@@ -54,7 +58,7 @@ class _Process:
             raise WorkerDied(f"exit code {self._process.wait()} during '{operation}'")
         reply = serde.loads(WorkerReply, line.encode())
         if reply.failure is not None:
-            raise WorkerError(f"{reply.failure.kind}: {reply.failure.message}")
+            raise WorkerError(reply.failure.kind, reply.failure.message)
         return serde.rebuild(result, reply.result)
 
     def __enter__(self) -> Self:

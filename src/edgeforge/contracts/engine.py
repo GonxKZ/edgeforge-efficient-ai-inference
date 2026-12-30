@@ -144,6 +144,10 @@ class LayersSkipped(EngineError):
     """The file has layers left in floating point that nobody declared."""
 
 
+class NotFinite(EngineError):
+    """The engine answers with infinity, or with something that is not a number."""
+
+
 @dataclass(frozen=True, slots=True)
 class CellSpec:
     """One file in one engine on one device: what a worker process opens."""
