@@ -309,6 +309,7 @@ def test_what_cannot_be_answered_is_refused_before_training(
         (spec, replace(policy, family="synthetic_text"), "the policy is for 'synthetic_text'"),
         (spec, replace(policy, suites=(SuitePolicy("dots", 0.01, 0.02),)), "'dots'"),
         (replace(spec, suites=("stripes",)), policy, "leave 'suites' and 'scenarios' out"),
+        (replace(spec, split=Split.TRAIN), policy, "the networks learned from the 'train' split"),
         (replace(spec, variants=(plain, replace(int8, preset="huge"))), policy, "'huge' is not a network"),
         (replace(spec, engines=(ORT, ORT)), policy, "must be unique and known: onnxruntime-cpu"),
         (replace(spec, reference_engine="nobody"), policy, "must be unique and known: onnxruntime-cpu"),

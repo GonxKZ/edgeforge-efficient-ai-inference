@@ -96,6 +96,8 @@ def check(run: Run) -> None:
         raise WrongExperiment(f"the policy is for '{policy.family}', and the variants, of: {', '.join(families)}")
     if reason := gate.refuses(policy, registry.family(policy.family).info.suites):
         raise WrongExperiment(reason)
+    if spec.split is Split.TRAIN:
+        raise WrongExperiment("the networks learned from the 'train' split: compare them in 'validation' or in 'test'")
     if spec.suites or spec.scenarios:
         raise WrongExperiment("for now only the measures of the policy are taken: leave 'suites' and 'scenarios' out")
     for variant in spec.variants:
