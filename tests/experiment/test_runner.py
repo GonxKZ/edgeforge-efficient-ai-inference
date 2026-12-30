@@ -246,6 +246,20 @@ def test_candidates_judged_together_divide_alpha(shared: Folders, spec: Experime
     assert [(d.judged_together, d.checks[0].alpha) for d in found] == [(2, policy.alpha / 2)] * 2
 
 
+@pytest.mark.parametrize(("trains", "seeds", "candidates"), [(True, (0,), 1), (False, (0, 1), 2)])
+def test_the_candidates_are_those_of_the_ledger(
+    shared: Folders, spec: ExperimentSpec, policy: GatePolicy, trains: bool, seeds: tuple[int, ...], candidates: int
+) -> None:
+    """Nobody can choose a control, so it does not divide alpha. The file of each seed is another candidate."""
+    plain, int8 = spec.variants
+    variants = (plain, pruned(plain, 0.8) if trains else int8)
+    final = replace(spec, name="final", split=Split.TEST, limit=40, variants=variants, seeds=seeds, engines=())
+    found = decisions(run_experiment(final, policy, shared))
+    (ledger,) = results.load(shared.results / "holdout", "synthetic", holdout.Ledger)
+    assert len(ledger.candidates) == candidates
+    assert {d.judged_together for d in found} == {candidates}
+
+
 def test_the_time_of_a_cell_covers_its_answers(
     shared: Folders, spec: ExperimentSpec, policy: GatePolicy, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -128,14 +128,18 @@ def cells(run: Run, found: Sequence[Item]) -> Iterator[tuple[Item, str, CellSpec
                 yield item, label, CellSpec(item.name, family, sha256, target, batch=batch, seed=item.seed)
 
 
+def candidates(run: Run, asked: Sequence[tuple[Item, str, CellSpec]]) -> list[CellSpec]:
+    """Give the cells that somebody could choose and publish: neither the original nor a control."""
+    names = {variant.name for variant in run.spec.variants} - {run.spec.reference}
+    return [cell for item, _, cell in asked if item.artifact is not None and cell.variant in names]
+
+
 def _permit(run: Run, asked: Sequence[tuple[Item, str, CellSpec]]) -> HoldoutPermit | None:
     if run.spec.split is not Split.TEST:
         return None
-    names = {variant.name for variant in run.spec.variants} - {run.spec.reference}
-    ready = [cell for item, _, cell in asked if item.artifact is not None]
-    candidates, references = [c for c in ready if c.variant in names], [c for c in ready if c.variant not in names]
-    folder = run.folders.results / "holdout"
-    return holdout.unlock(run.policy, candidates, references, folder, limit=run.spec.limit)
+    chosen, folder = candidates(run, asked), run.folders.results / "holdout"
+    references = [cell for item, _, cell in asked if item.artifact is not None and cell not in chosen]
+    return holdout.unlock(run.policy, chosen, references, folder, limit=run.spec.limit)
 
 
 def judged(run: Run, item: Item, cell: CellSpec, permit: HoldoutPermit | None) -> tuple[CellRecord, Scored | None]:
@@ -233,11 +237,11 @@ def _imitated(
     return replace(record, outcome=Outcome.SIMULATED, fidelity=found), tables
 
 
-def decisions(run: Run, scored: Mapping[tuple[str, int, str], Scored], found: Sequence[Item]) -> Iterator[GateDecision]:
+def decisions(
+    run: Run, scored: Mapping[tuple[str, int, str], Scored], found: Sequence[Item], *, together: int
+) -> Iterator[GateDecision]:
     """Compare each file with the original and with its control, in the same engine unless the spec names another."""
     against = {(item.name, item.seed): item.against or (item.name,) for item in found}
-    asked = {(name, label) for name, _, label in scored if name != run.spec.reference}
-    together = len(asked) if run.spec.split is Split.TEST else 1
     for (name, seed, label), mine in scored.items():
         for origin in against[name, seed]:
             home = run.spec.reference_engine if origin == run.spec.reference else None
@@ -259,6 +263,7 @@ def run_experiment(
         found = [item for seed in spec.seeds for variant in spec.variants for item in items(run, bench, variant, seed)]
     asked = list(cells(run, found))
     permit = _permit(run, asked)
+    together = len(candidates(run, asked)) if spec.split is Split.TEST else 1
     records: list[CellRecord] = []
     scored: dict[tuple[str, int, str], Scored] = {}
     for item, label, cell in asked:
@@ -269,5 +274,5 @@ def run_experiment(
             scored[item.name, item.seed, label] = answers
     results.save(run.target, "experiment", [spec])
     results.save(run.target, "cells", records)
-    results.save(run.target, "decisions", list(decisions(run, scored, found)))
+    results.save(run.target, "decisions", list(decisions(run, scored, found, together=together)))
     return run.target
