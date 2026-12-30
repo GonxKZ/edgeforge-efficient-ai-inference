@@ -54,7 +54,7 @@ Cada prueba tiene cinco minutos. En un equipo lento o muy ocupado se quita ese l
 uv run --no-sync pytest --timeout=0 tests/worker
 ```
 
-**Las pruebas de contrato** están en `tests/test_components.py` y recorren el registro. Un componente nuevo las pasa todas sin que nadie las toque: un motor tiene que contestar bien con lotes de 1, 2 y 8 y negarse a dar cuentas sin traza; una receta, dejar sus escalas y dar el mismo archivo si se le pide lo mismo; una transformación, poder reconstruirse y decir su control; una familia, no abrir la partición de prueba sin llave.
+**Las pruebas de contrato** están en `tests/test_components.py` y recorren el registro. Un componente nuevo las pasa todas sin que nadie las toque: un motor tiene que contestar bien con lotes de 1, 2 y 8 y negarse a dar cuentas sin traza; una receta, dejar sus escalas y dar el mismo archivo si se le pide lo mismo; una transformación, poder reconstruirse y decir su control; una familia, no abrir la partición de prueba sin llave ni entrenar o calibrar con los ejemplos que la juzgan.
 
 ## Añadir un componente
 
@@ -102,7 +102,7 @@ Va en `src/edgeforge/families/` y tiene dos mitades. Copia la forma de `src/edge
 1. `family.py` no carga PyTorch: sabe leer los datos, calibrar y puntuar las respuestas de cualquier motor. `network.py` construye la red, la entrena y dice cómo se exporta.
 2. **La primera red de `presets` es la pequeña.** Las pruebas de contrato la usan sin descargar nada.
 3. Los datos se declaran en un `datasets.toml` dentro de la carpeta, con dirección, tamaño, huella, licencia y cita. `edgeforge fetch` los baja y `data.locate` los comprueba antes de cada uso. `write_sample` escribe una muestra inventada con la misma forma, para probar el código que lee los archivos.
-4. `calibration` sale solo de la partición de entrenamiento.
+4. `calibration` y `training_batches` salen solo de la partición de entrenamiento.
 5. `evaluate` devuelve una fila por ejemplo, siempre en el mismo orden, y se niega a leer la partición de prueba sin su llave. `limit` toma siempre los mismos ejemplos, repartidos entre los grupos.
 6. `graphs` da un ejemplo de cada entrada. Dos ejes libres no pueden medir lo mismo ni medir uno, y dos entradas no pueden ser el mismo tensor: el exportador se niega, porque el archivo saldría mal sin avisar.
 7. Escribe sus márgenes en `configs/quality/` **antes de entrenar**, con el motivo en la [metodología](metodologia.md).

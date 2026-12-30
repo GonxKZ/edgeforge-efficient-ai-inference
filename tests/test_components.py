@@ -7,23 +7,24 @@ family, with the weights of their seed and made-up data: nothing is downloaded.
 import getpass
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import cache
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from edgeforge import data, registry, serde
-from edgeforge.contracts.arrays import TensorMap
+from edgeforge.contracts.arrays import Tensor, TensorMap
 from edgeforge.contracts.artifact import Artifact, Checkpoint, ModelIdentity
 from edgeforge.contracts.compression import RecipeRequest, TransformRequest
 from edgeforge.contracts.engine import Outcome, TraceDisabled, classify
 from edgeforge.contracts.family import ModelFamily
 from edgeforge.contracts.plugin import PluginKind
 from edgeforge.contracts.precision import DType, Precision
-from edgeforge.contracts.quality import Split
+from edgeforge.contracts.quality import HoldoutPermit, Split
 from edgeforge.contracts.variant import CalibrationSpec, DeviceKind, EngineSpec, VariantSpec
 from edgeforge.export.onnx import answers
 from edgeforge.settings import Folders
@@ -160,6 +161,33 @@ def test_calibration_can_be_repeated(name: str) -> None:
     assert len(set(first.indices.tolist())) == 12
     assert [len(next(iter(batch.values()))) for batch in first.batches] == [5, 5, 2]
     assert first.sha256 == again.sha256 != other.sha256
+
+
+def examples(parts: Sequence[Tensor]) -> set[bytes]:
+    """Each example of a batch, with what it has in every input."""
+    return {b"".join(part.tobytes() for part in row) for row in zip(*parts, strict=True)}
+
+
+@pytest.mark.parametrize("name", FAMILIES)
+def test_no_example_that_judges_is_used_to_train_or_to_calibrate(workshop: Workshop, name: str) -> None:
+    """It would seem to lose less than it does, and nobody would see it."""
+    family, judges = registry.family(name), set[bytes]()
+    network, permit = family.network(), HoldoutPermit(name, workshop.folders.results / "made-up.json")
+    source = network.graphs(weights.restore(family, workshop.checkpoint(name)))[0]
+
+    def predict(inputs: TensorMap) -> TensorMap:
+        judges.update(examples([inputs[spec.name] for spec in source.inputs]))
+        return answers(source, inputs)
+
+    for suite in family.info.suites:
+        for split in (Split.VALIDATION, Split.TEST):
+            family.evaluate(suite.name, predict, split, batch_size=64, permit=permit)
+    calibration = family.calibration(CalibrationSpec(size=12), batch_size=5).batches
+    training = islice(network.training_batches(16, seed=0, device="cpu"), 4)
+    learned = [examples([batch[spec.name] for spec in source.inputs]) for batch in calibration]
+    learned += [examples([part.numpy() for part in batch.inputs]) for batch in training]
+    assert all((judges, *learned))
+    assert all(judges.isdisjoint(batch) for batch in learned)
 
 
 @pytest.mark.parametrize("name", FAMILIES)
