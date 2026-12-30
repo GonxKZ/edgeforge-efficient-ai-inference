@@ -95,7 +95,7 @@ Cada componente vive en una carpeta con un `plugin.py` que dice quién es sin ca
 | `partial` | entre el 5 y el 95 % |
 | `converted` | menos del 5 %: el motor calculó en otro tipo y no avisó |
 | `unverified` | contesta bien, pero el motor no dice en qué tipo |
-| `wrong` | contesta, y no lo que dice el archivo |
+| `wrong` | contesta, y no lo que dice el archivo; por ejemplo, porque un número no cabe en 16 bits y sale infinito |
 | `rejected` | no se pudo construir o abrir; el mensaje dice por qué |
 | `crashed` | el proceso murió |
 | `untested` | falta su biblioteca en este equipo |

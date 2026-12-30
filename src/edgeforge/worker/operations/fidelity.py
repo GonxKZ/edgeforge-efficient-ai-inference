@@ -15,6 +15,8 @@ from edgeforge.contracts.artifact import Artifact, TensorSpec
 from edgeforge.contracts.engine import EXACT, Fidelity
 from edgeforge.contracts.worker import OpenCell
 
+FARTHEST = float(np.finfo(np.float32).max)
+
 
 @dataclass(frozen=True, slots=True)
 class Arguments:
@@ -44,7 +46,9 @@ def compare(artifact: Artifact, predict: Predictor, *, batch: int, length: int |
         columns = stored[f"columns.{output.name}"]
     groups = np.resize(np.arange(len(kept["top"])), (-(-len(kept["top"]) // batch), batch))
     answer = np.concatenate([predict({k: v[g] for k, v in inputs.items()})[output.name] for g in groups])
-    got, order = answer[..., columns].astype(np.float64), groups.reshape(-1)
+    # An answer that is not finite, as those of half precision when it overflows, is as far as one can be.
+    got = np.nan_to_num(answer[..., columns].astype(np.float64), nan=FARTHEST, posinf=FARTHEST, neginf=-FARTHEST)
+    order = groups.reshape(-1)
     right = kept["output"][order].astype(np.float64)
     return Fidelity(
         sqnr_db=_decibels(right, got),

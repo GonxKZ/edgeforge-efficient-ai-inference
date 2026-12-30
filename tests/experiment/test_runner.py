@@ -124,7 +124,8 @@ def test_a_broken_recipe_and_an_engine_that_dies_do_not_stop_the_others(
     broken = replace(int8, name="broken", exceptions={"head": Precision()})
     refused = replace(int8, name="refused", precision=Precision(DType.BF16, DType.BF16))
     dies = EngineSpec(Step("faulty", {"fault": "dies", "after": 5}))
-    asked = replace(spec, name="faults", variants=(plain, broken, refused, int8), engines=(dies, ORT))
+    overflows = EngineSpec(Step("faulty", {"fault": "overflows"}), name="overflows")
+    asked = replace(spec, name="faults", variants=(plain, broken, refused, int8), engines=(dies, overflows, ORT))
     folder = run_experiment(asked, policy, shared)
     found = cells(folder)
     assert found["broken", "onnxruntime-cpu"].outcome is Outcome.REJECTED
@@ -133,6 +134,7 @@ def test_a_broken_recipe_and_an_engine_that_dies_do_not_stop_the_others(
     assert "onnx_static: this recipe only writes static INT8" in (found["refused", "onnxruntime-cpu"].error or "")
     assert found["int8", "faulty-cpu"].outcome is Outcome.CRASHED
     assert "exit code -9 during 'evaluate'" in (found["int8", "faulty-cpu"].error or "")
+    assert found["int8", "overflows"].outcome is Outcome.WRONG
     assert found["int8", "onnxruntime-cpu"].outcome is Outcome.NATIVE
     assert [(d.cell.variant, d.cell.target.label) for d in decisions(folder)] == [("int8", "onnxruntime-cpu")]
     assert exit_code(folder) == 2

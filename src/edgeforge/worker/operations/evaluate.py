@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
+from edgeforge.contracts.arrays import Predictor, TensorMap
 from edgeforge.contracts.quality import HoldoutPermit, Split
 from edgeforge.contracts.worker import OpenCell
 from edgeforge.quality import holdout
@@ -24,12 +27,24 @@ class Written:
     examples: int
 
 
+def _finite(predict: Predictor) -> Predictor:
+    """Refuse the answers that are not numbers: `argmax` gives them a class, and some would count as right."""
+
+    def asked(inputs: TensorMap) -> TensorMap:
+        answer = predict(inputs)
+        if wrong := [name for name, value in answer.items() if not np.isfinite(value).all()]:
+            raise ValueError(f"the engine does not answer with finite numbers: {', '.join(wrong)}")
+        return answer
+
+    return asked
+
+
 def run(cell: OpenCell, arguments: Arguments) -> Written:
     if arguments.split is Split.TEST:
         holdout.check(arguments.permit, cell.spec)
     table = cell.family.evaluate(
         arguments.suite,
-        cell.family.whole(cell.spec.graph, cell.session),
+        _finite(cell.family.whole(cell.spec.graph, cell.session)),
         arguments.split,
         batch_size=cell.spec.batch,
         limit=arguments.limit,

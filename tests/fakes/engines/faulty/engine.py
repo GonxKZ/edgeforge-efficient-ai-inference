@@ -1,4 +1,4 @@
-"""What engines have done to us: die, print where they should not and answer well only the first example."""
+"""What engines have done to us: die, print where they should not, overflow and answer well only the first example."""
 
 import os
 import signal
@@ -16,10 +16,12 @@ from edgeforge.contracts.variant import Device
 from edgeforge.engines.onnxruntime.engine import Options as RealOptions
 from edgeforge.engines.onnxruntime.engine import OrtEngine
 
+NOT_NUMBERS = np.array([np.nan, np.inf, -np.inf], np.float32)
+
 
 @dataclass(frozen=True, slots=True)
 class Options:
-    fault: Literal["dies", "prints", "first_only", "does_not_load"]
+    fault: Literal["dies", "prints", "first_only", "overflows", "does_not_load"]
     after: int = 0  # right answers before the fault
 
 
@@ -38,6 +40,8 @@ class FaultySession:
             os.write(1, b'{"result": "a library that talks too much"}\n')
         if self._options.fault == "first_only":
             return {name: np.concatenate([value[:1], np.zeros_like(value[1:])]) for name, value in answer.items()}
+        if self._options.fault == "overflows":
+            return {name: np.resize(NOT_NUMBERS, value.shape) for name, value in answer.items()}
         return answer
 
     def sibling(self) -> Session:

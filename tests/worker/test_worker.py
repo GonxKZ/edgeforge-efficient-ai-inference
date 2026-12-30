@@ -1,5 +1,6 @@
 """One process per cell: what it answers, how it fails and what it leaves behind."""
 
+import math
 import os
 import subprocess
 import sys
@@ -152,6 +153,18 @@ def test_an_engine_that_only_knows_the_first_example_is_caught(plain: Artifact, 
             found.append(worker.call("fidelity", {}, Fidelity).sqnr_db)
     assert found[0] > 100
     assert found[1] < 20
+
+
+@pytest.mark.usefixtures("fake_engines")
+def test_an_answer_that_is_not_a_number_is_never_right(plain: Artifact, store: Path, tmp_path: Path) -> None:
+    """Half precision gives them when it overflows, and `argmax` says that they are of some class."""
+    asked: dict[str, Json] = {"suite": "stripes", "split": "validation", "target": str(tmp_path / "a.npz")}
+    with WorkerClient(cell(plain, "faulty", fault="overflows"), store=store) as worker:
+        found = worker.call("fidelity", {}, Fidelity)
+        with pytest.raises(WorkerError, match="finite numbers: logits"):
+            worker.call("evaluate", asked, Written)
+    assert found.sqnr_db < -700
+    assert math.isfinite(found.max_abs)
 
 
 @pytest.mark.usefixtures("fake_engines")
