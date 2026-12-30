@@ -53,6 +53,42 @@ def test_a_touched_store_is_refused(untrained: Checkpoint, folders: Folders, tou
         recall(folders.store, "key", Checkpoint)
 
 
+def leave_a_file(root: Path) -> None:
+    (root / "more.bin").write_bytes(b"other weights")
+
+
+def leave_a_file_below(root: Path) -> None:
+    (root / "deep").mkdir()
+    (root / "deep" / "more.bin").write_bytes(b"other weights")
+
+
+def leave_a_link(root: Path) -> None:
+    (root / "more").symlink_to(root.parent)
+
+
+@pytest.mark.parametrize("leave", [leave_a_file, leave_a_file_below, leave_a_link])
+def test_a_file_that_the_manifest_does_not_name_is_refused(
+    untrained: Checkpoint, folders: Folders, leave: Callable[[Path], None]
+) -> None:
+    """An ONNX file can say that its weights are in another one, and they would change without changing any hash."""
+    kept = keep(untrained, folders.store)
+    leave(kept.root)
+    with pytest.raises(CorruptFile, match=r"^(deep/)?more(\.bin)? is not in the manifest"):
+        open_checkpoint(kept.root)
+
+
+def test_a_folder_that_cannot_be_looked_into_is_refused(untrained: Checkpoint, folders: Folders) -> None:
+    """A file inside can still be opened by its name."""
+    kept = keep(untrained, folders.store)
+    leave_a_file_below(kept.root)
+    (kept.root / "deep").chmod(0o300)
+    try:
+        with pytest.raises((PermissionError, CorruptFile), match="deep"):  # nothing stops root from looking
+            open_checkpoint(kept.root)
+    finally:
+        (kept.root / "deep").chmod(0o700)
+
+
 def test_a_manifest_cannot_point_outside(untrained: Checkpoint, folders: Folders) -> None:
     kept = keep(untrained, folders.store)
     text = (kept.root / "manifest.json").read_text(encoding="utf-8")

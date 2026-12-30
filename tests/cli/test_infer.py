@@ -106,8 +106,14 @@ def test_an_order_that_cannot_be_met_says_why(edgeforge: Order, plain: Artifact,
         assert (shown.code, shown.out) == (FAILED, ""), extra
         assert reason in " ".join(shown.err.split()), extra
         assert "Traceback" not in shown.err
-    shown = edgeforge("infer", plain.root, images, tmp_path / "no/such/folder/answers.npz")
-    assert (shown.code, "Traceback" in shown.err) == (FAILED, False)
+    for place, reason in (
+        (tmp_path / "no/such/folder", "there is no folder"),
+        (plain.root, "only has what its manifest names"),  # and with one file more it would not be opened again
+    ):
+        shown = edgeforge("infer", plain.root, images, place / "answers.npz")
+        assert (shown.code, "Traceback" in shown.err) == (FAILED, False)
+        assert reason in " ".join(shown.err.split())
+    assert edgeforge("infer", plain.root, images, tmp_path / "answers.npz").code == 0
 
 
 def test_an_option_keeps_its_type() -> None:

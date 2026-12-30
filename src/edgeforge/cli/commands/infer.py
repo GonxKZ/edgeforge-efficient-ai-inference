@@ -83,6 +83,8 @@ def register(app: typer.Typer) -> None:
         opened, place = open_artifact(artifact), Device(device, threads)
         if not outputs.parent.is_dir():
             raise typer.BadParameter(f"there is no folder {outputs.parent}")
+        if outputs.resolve().is_relative_to(artifact.resolve()):
+            raise typer.BadParameter(f"{artifact} only has what its manifest names: write the answers out of it")
         if graph not in opened.graphs:
             raise typer.BadParameter(f"'{graph}' is not one of its graphs: {', '.join(opened.graphs)}")
         given = fitting(read(inputs), opened.graphs[graph])

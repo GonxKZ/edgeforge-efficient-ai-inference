@@ -74,6 +74,15 @@ def recall[T: (Artifact, Checkpoint)](store: Path, key: str, kind: type[T]) -> T
     return _open(kind, root) if root.exists() else None  # somebody deleted the item and left the note
 
 
+def _inside(root: Path) -> set[Path]:
+    """List every file of a folder and of those below it. A link is one more file, wherever it leads."""
+
+    def stop(error: OSError) -> None:
+        raise error  # what cannot be listed can still be opened by its name
+
+    return {(folder / name).relative_to(root) for folder, _, names in root.walk(on_error=stop) for name in names}
+
+
 def _open[T: (Artifact, Checkpoint)](kind: type[T], root: Path) -> T:
     item = serde.loads(kind, (root / "manifest.json").read_bytes())
     for known in item.files:
@@ -81,6 +90,8 @@ def _open[T: (Artifact, Checkpoint)](kind: type[T], root: Path) -> T:
             raise CorruptFile(f"{known.path} does not match its hash; delete {root} to build it again")
     if SHA256.fullmatch(root.name) and item.sha256 != root.name:
         raise CorruptFile(f"the manifest does not match the name of its folder; delete {root} to build it again")
+    if extra := _inside(root) - {Path("manifest.json"), *(Path(known.path) for known in item.files)}:
+        raise CorruptFile(f"{min(extra)} is not in the manifest, and the model could read it: take it out of {root}")
     return replace(item, root=root)
 
 

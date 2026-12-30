@@ -142,7 +142,7 @@ La procedencia lleva la orden, el commit, si el código tenía cambios, las semi
 Un modelo, unos datos o un archivo de configuración pueden venir de cualquiera:
 
 - **Pesos.** Solo se leen de `safetensors`, que no ejecuta nada al abrirse. Los `.npz` se leen sin admitir objetos de Python.
-- **Rutas.** Un manifiesto no puede apuntar fuera de su carpeta, y un nombre del almacén tiene que ser un SHA-256.
+- **Rutas.** Un manifiesto no puede apuntar fuera de su carpeta, y un nombre del almacén tiene que ser un SHA-256. Una carpeta con algo que su manifiesto no nombra no se abre: un ONNX puede leer los pesos de otro archivo, y cambiarían sin que cambiara ninguna huella.
 - **Descargas.** Solo por HTTPS, también después de una redirección, con el tamaño y la huella escritos de antemano. Lo que no coincide no llega a quedarse en el disco.
 - **Configuración.** TOML y JSON entran por `serde.py`, que rechaza las claves de más y los valores que no encajan.
 - **Procesos.** Cada uno arranca con su propia carpeta temporal, que se borra aunque muera, sin las rutas de bibliotecas del sistema y sin buscar módulos en la carpeta de trabajo. Lo que una biblioteca escriba por pantalla no se mezcla con las respuestas.
