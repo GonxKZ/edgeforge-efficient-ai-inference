@@ -27,8 +27,8 @@ La orden entrena el original, lo exporta en FP32 (números de 32 bits con decima
 
 | Variant | Seed | Engine | What ran | SQNR (dB) | Loss | Loss against its control | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| fp32 | 0 | onnxruntime (cpu, 1 thread) | native: 2 Conv[fp32], 1 Gemm[fp32] | 137.7 | - | - | reference |
-| int8 | 0 | onnxruntime (cpu, 1 thread) | native: 1 QGemm[int8], 2 QLinearConv[int8] | 34.6 | +0.0000 [-0.0027, +0.0027] | - | accepted |
+| fp32 | 0 | onnxruntime (cpu, 1 thread) | native: 2 Conv[fp32], 1 Gemm[fp32] | 137.4 | - | - | reference |
+| int8 | 0 | onnxruntime (cpu, 1 thread) | native: 1 QGemm[int8], 2 QLinearConv[int8] | 35.3 | +0.0000 [-0.0027, +0.0027] | - | accepted |
 
 - **What ran** son los núcleos, es decir, las funciones del motor que hicieron las cuentas, y el tipo en que las hicieron. `native` quiere decir que coincide con lo pedido.
 - **SQNR** mide en decibelios cuánto se parece la salida a la de los mismos pesos en FP32: cuanto más alto, más se parece. Cambia algo de un procesador a otro.
