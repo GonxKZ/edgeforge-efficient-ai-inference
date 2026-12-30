@@ -1,5 +1,6 @@
 """edgeforge export: build one variant and leave its artifact in a folder."""
 
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Annotated
@@ -12,6 +13,18 @@ from edgeforge.contracts.variant import DeviceKind
 from edgeforge.experiment.build import Bench, check, made
 from edgeforge.settings import Folders
 from edgeforge.store.files import copy
+
+
+def refuses(folder: Path) -> str | None:
+    """Say why the artifact could not take the place of that folder at the end, after the training, or None."""
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+        return f"{folder} is not empty"
+    if folder.is_symlink() or folder.is_mount() or folder.resolve() == Path.cwd():
+        return f"{folder} cannot be replaced: name a new one"
+    above = next(path for path in folder.absolute().parents if path.exists())
+    if not above.is_dir() or not os.access(above, os.W_OK | os.X_OK):
+        return f"nothing can be written in {above}"
+    return None
 
 
 def register(app: typer.Typer) -> None:
@@ -31,8 +44,8 @@ def register(app: typer.Typer) -> None:
         asked = next((known for known in spec.variants if known.name == variant), None)
         if asked is None:
             raise typer.BadParameter(f"'{variant}' is not one of: {', '.join(v.name for v in spec.variants)}")
-        if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
-            raise typer.BadParameter(f"{folder} is not empty")
+        if reason := refuses(folder):
+            raise typer.BadParameter(reason)
         check(asked, device)
         store.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix="work-", dir=store) as workdir:

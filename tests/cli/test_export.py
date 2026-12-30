@@ -1,5 +1,6 @@
 """edgeforge export: what it leaves in the folder, and what it does not touch."""
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -60,3 +61,30 @@ def test_what_is_wrong_is_known_before_building(
     assert [path.name for path in kept.iterdir()] == ["mine.txt"]
     assert not (tmp_path / "new").exists()
     assert not list(folders.store.glob("work-*"))
+
+
+def test_a_folder_that_cannot_be_replaced_is_refused_before_building(
+    edgeforge: Order, folders: Folders, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The artifact takes its place at the end. If it were the working one, the terminal would be left in no folder."""
+    here, link, lost, disk, closed = (tmp_path / name for name in ("here", "link", "lost", "disk", "closed"))
+
+    def mounted(folder: Path) -> bool:
+        return folder == disk
+
+    here.mkdir()
+    disk.mkdir()
+    closed.mkdir(mode=0o500)
+    link.symlink_to(disk)
+    lost.symlink_to(tmp_path / "nowhere")
+    monkeypatch.chdir(here)
+    monkeypatch.setattr(Path, "is_mount", mounted)
+    unwritable = (SPEC / "new", closed / "deep/new") if os.geteuid() else (SPEC / "new",)  # root can write anywhere
+    for folder, reason in (
+        *((known, "cannot be replaced: name a new one") for known in (".", here, link, lost, disk)),
+        *((known, "nothing can be written in") for known in unwritable),
+    ):
+        shown = edgeforge("export", SPEC, "int8", folder)
+        assert (shown.code, shown.out) == (FAILED, ""), folder
+        assert reason in " ".join(shown.err.split()), folder
+    assert not folders.store.exists()
