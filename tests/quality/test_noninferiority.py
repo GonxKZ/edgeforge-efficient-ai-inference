@@ -44,6 +44,12 @@ def test_swapping_the_models_changes_the_sign(gained: int, lost: int, same: int,
     assert score(gained, lost, n, margin) == -score(lost, gained, n, -margin)
 
 
+@given(st.integers(0, 200), st.integers(0, 200), st.integers(1, 600))
+def test_without_a_margin_it_is_the_test_of_mcnemar(gained: int, lost: int, same: int) -> None:
+    expected = (gained - lost) / sqrt(gained + lost) if gained + lost else 0
+    assert score(gained, lost, gained + lost + same, 0.0) == pytest.approx(expected)
+
+
 @pytest.mark.parametrize(("gains", "loses"), [(0.03, 0.05), (0.01, 0.02), (0.0005, 0.0105)])
 def test_a_model_right_at_the_margin_is_accepted_one_time_in_twenty(gains: float, loses: float) -> None:
     drawn = np.random.default_rng(0).multinomial(1000, [gains, loses, 1 - gains - loses], 4000)
