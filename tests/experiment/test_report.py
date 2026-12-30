@@ -10,7 +10,7 @@ from edgeforge.contracts.engine import EXACT, CellRecord, CellSpec, EngineInfo, 
 from edgeforge.contracts.experiment import ExperimentSpec
 from edgeforge.contracts.precision import Precision
 from edgeforge.contracts.quality import CheckResult, GateDecision, Interval, Split, Verdict
-from edgeforge.contracts.variant import EngineSpec, VariantSpec
+from edgeforge.contracts.variant import Device, DeviceKind, EngineSpec, VariantSpec
 from edgeforge.experiment.report import exit_code, markdown
 
 ENGINE = EngineSpec(Step("onnxruntime"))
@@ -90,3 +90,16 @@ def test_a_message_never_breaks_the_table(folder: Path) -> None:
 def test_a_row_says_why_and_with_what(folder: Path, found: CellRecord, told: str) -> None:
     results.save(folder, "cells", [found])
     assert f"| {told} | {found.fidelity.sqnr_db if found.fidelity else 0:.1f} |" in markdown(folder)
+
+
+def test_a_rejection_on_one_card_is_not_hidden_by_another_card(folder: Path) -> None:
+    first, second = (EngineSpec(Step("tensorrt"), Device(DeviceKind.CUDA, index=i), f"card-{i}") for i in (0, 1))
+    results.save(folder, "cells", [row("one", target=first), row("one", target=second)])
+    found = [judged("one", Verdict.REJECTED, target=first), judged("one", Verdict.ACCEPTED, target=second)]
+    results.save(folder, "decisions", found)
+    assert exit_code(folder) == 1
+    shown = [line.split(" | ") for line in markdown(folder).splitlines() if line.startswith("| one ")]
+    assert [(cells[2], cells[-1]) for cells in shown] == [
+        ("card-0: tensorrt (cuda:0, 1 thread)", "rejected |"),
+        ("card-1: tensorrt (cuda:1, 1 thread)", "accepted |"),
+    ]

@@ -164,12 +164,12 @@ class CellSpec:
     @property
     def key(self) -> str:
         """Short name, unique inside an experiment, for file names and rows."""
-        engine, device = self.target.engine, self.target.device
-        options = json.dumps(dict(engine.parameters), sort_keys=True)
-        mark = "~" + hashlib.sha256(options.encode()).hexdigest()[:6] if engine.parameters else ""
+        engine, device, name = self.target.engine, self.target.device, self.target.name
+        rest = json.dumps([dict(engine.parameters), name], sort_keys=True)
+        mark = "~" + hashlib.sha256(rest.encode()).hexdigest()[:6] if engine.parameters or name else ""
         length = "" if self.length is None else f"-l{self.length}"
         graph = "" if self.graph == "main" else f"-{self.graph}"
-        place = f"{engine.name}{mark}-{device.kind}{device.threads}"
+        place = f"{engine.name}{mark}-{device.kind}{device.index}-t{device.threads}"
         return f"{self.variant}-s{self.seed}-{place}-b{self.batch}{length}{graph}"
 
 

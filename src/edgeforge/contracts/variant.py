@@ -19,6 +19,10 @@ class Device:
     threads: int = 1
     index: int = 0
 
+    def __post_init__(self) -> None:
+        if self.threads < 1 or self.index < 0:
+            raise ValueError("a device has at least one thread, and its number is zero or more")
+
 
 @dataclass(frozen=True, slots=True)
 class CalibrationSpec:

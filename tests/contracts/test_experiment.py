@@ -29,6 +29,9 @@ def test_the_name_can_have_folders() -> None:
         ({"seeds": [1, 1]}, "none twice"),
         ({"limit": 0}, "at least one"),
         ({"batch": 0}, "at least one"),
+        ({"engines": [{"engine": {"name": "e"}, "device": {"threads": 0}}]}, "at least one thread"),
+        ({"engines": [{"engine": {"name": "e"}, "device": {"threads": -1}}]}, "at least one thread"),
+        ({"engines": [{"engine": {"name": "e"}, "device": {"index": -1}}]}, "its number is zero or more"),
     ],
 )
 def test_a_mistake_does_not_wait_for_the_training(change: dict[str, Json], message: str) -> None:

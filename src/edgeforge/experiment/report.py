@@ -4,9 +4,10 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from edgeforge import results
-from edgeforge.contracts.engine import EXACT, CellRecord, CellSpec, Fidelity, Outcome
+from edgeforge.contracts.engine import EXACT, CellRecord, Fidelity, Outcome
 from edgeforge.contracts.experiment import ExperimentSpec
 from edgeforge.contracts.quality import GateDecision
+from edgeforge.contracts.variant import DeviceKind, EngineSpec
 
 HEADER = ("Variant", "Seed", "Engine", "What ran", "SQNR (dB)", "Loss", "Loss against its control", "Verdict")
 LONGEST = 300  # of a message in the table; the records keep it whole
@@ -55,13 +56,14 @@ def _notes(spec: ExperimentSpec, cells: tuple[CellRecord, ...], first: tuple[Gat
     return notes
 
 
-def _engine(cell: CellSpec) -> str:
-    device, options = cell.target.device, cell.target.engine.parameters
-    if cell.target.engine.name == "simulated":
-        return "simulated"
-    asked = "".join(f", {name}={value}" for name, value in options.items())
+def _engine(target: EngineSpec) -> str:
+    device, named = target.device, f"{target.name}: " if target.name else ""
+    if target.engine.name == "simulated":
+        return f"{named}simulated"
+    place = f"{device.kind}:{device.index}" if device.kind is DeviceKind.CUDA else device.kind.value
+    asked = "".join(f", {name}={value}" for name, value in target.engine.parameters.items())
     many = "s" if device.threads > 1 else ""
-    return f"{cell.target.engine.name} ({device.kind}, {device.threads} thread{many}{asked})"
+    return f"{named}{target.engine.name} ({place}, {device.threads} thread{many}{asked})"
 
 
 def _decibels(found: Fidelity | None) -> str:
@@ -98,7 +100,7 @@ def _row(record: CellRecord, against: Mapping[str, GateDecision], reference: str
         for part in (
             cell.variant,
             str(cell.seed),
-            _engine(cell),
+            _engine(cell.target),
             _ran(record),
             _decibels(record.fidelity),
             _loss(origin),

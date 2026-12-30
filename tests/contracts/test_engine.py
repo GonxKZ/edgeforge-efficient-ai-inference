@@ -6,7 +6,7 @@ import pytest
 
 from edgeforge.contracts.engine import CellSpec, ExecutionReport, Fidelity, OperatorRun, Outcome, classify
 from edgeforge.contracts.precision import DType, Precision
-from edgeforge.contracts.variant import Device, EngineSpec, Step
+from edgeforge.contracts.variant import Device, DeviceKind, EngineSpec, Step
 
 INT8 = Precision(weights=DType.INT8, compute=DType.INT8)
 RIGHT = Fidelity(sqnr_db=40.0, max_abs=0.1, agreement=1.0)
@@ -50,10 +50,16 @@ def test_an_engine_is_judged_by_what_the_file_should_answer() -> None:
 
 def test_two_cells_never_share_a_key() -> None:
     plain, tuned = Step("onnxruntime"), Step("onnxruntime", {"optimization": "none"})
-    cells = [
-        CellSpec("int8", "synthetic", "", EngineSpec(engine, Device(threads=threads)), graph, batch, length, seed)
+    targets = [
+        EngineSpec(engine, Device(kind, threads, index), name)
         for engine in (plain, tuned)
-        for threads in (1, 4)
+        for kind, index in ((DeviceKind.CPU, 0), (DeviceKind.CUDA, 0), (DeviceKind.CUDA, 1))
+        for threads in (1, 4, 11)
+        for name in ("", "again")
+    ]
+    cells = [
+        CellSpec("int8", "synthetic", "", target, graph, batch, length, seed)
+        for target in targets
         for graph in ("main", "decode")
         for batch, length in ((1, None), (8, None), (8, 16))
         for seed in (0, 1)
