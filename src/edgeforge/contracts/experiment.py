@@ -21,7 +21,7 @@ class ExperimentSpec:
     suites: tuple[str, ...] = ()  # besides the ones of the policy: they inform and do not decide
     split: Split = Split.VALIDATION  # TEST asks `quality.holdout` for the key, which it gives once
     reference_engine: str | None = None  # label of one of `engines`; empty: each engine is compared with itself
-    limit: int | None = None  # fewer examples; the report then says "reduced"
+    limit: int | None = None  # at most these examples of each suite; the report names the ones that reach it
     batch: int = 8  # for quality and fidelity: an engine can fail from the second example on
     scenarios: tuple[Scenario, ...] = ()  # empty: nothing is timed
     measurement: MeasurementClass = MeasurementClass.COMPARISON

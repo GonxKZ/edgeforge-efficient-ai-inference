@@ -1,5 +1,6 @@
 """The table and the exit code, from records written by hand."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -103,3 +104,15 @@ def test_a_rejection_on_one_card_is_not_hidden_by_another_card(folder: Path) -> 
         ("card-0: tensorrt (cuda:0, 1 thread)", "rejected |"),
         ("card-1: tensorrt (cuda:1, 1 thread)", "accepted |"),
     ]
+
+
+@pytest.mark.parametrize(("limit", "said"), [(None, False), (5000, False), (1000, True)])
+def test_the_report_says_that_there_were_fewer_examples_only_if_there_were(
+    folder: Path, limit: int | None, said: bool
+) -> None:
+    """A thousand were judged: with a limit of five thousand, those are all that there are."""
+    (spec,) = results.load(folder, "experiment", ExperimentSpec)
+    results.save(folder, "experiment", [replace(spec, limit=limit)])
+    results.save(folder, "decisions", [judged("one", Verdict.ACCEPTED)])
+    assert ("Limited by the experiment to 1000 examples of `stripes`." in markdown(folder)) is said
+    assert ("Limited" in markdown(folder)) is said
