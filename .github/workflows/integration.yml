@@ -1,11 +1,11 @@
 name: Integration
 
-on:
+on: # every pull request gives these same orders in ci.yml and in security.yml
   workflow_dispatch:
   schedule:
-    - cron: "43 3 * * *"
-  pull_request: # only what can break the installation or the image: the rest waits for the night
-    paths: [.github/workflows/integration.yml, Dockerfile, uv.lock, "native/**"]
+    - cron: "43 3 * * *" # the image starts from another one, which changes although nothing changes here
+  pull_request:
+    paths: [.github/workflows/integration.yml]
 
 permissions:
   contents: read

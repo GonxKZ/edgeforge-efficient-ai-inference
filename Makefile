@@ -62,8 +62,8 @@ test: ## Every test that needs no data, no graphics card and no Docker
 	$(RUN) pytest
 
 .PHONY: integration
-integration: ## The tests of more than one component, still without downloads
-	$(RUN) pytest -m integration
+integration: ## The tests of more than one component, still without downloads. The image has its own order
+	$(RUN) pytest -m integration --ignore tests/test_image.py
 
 .PHONY: readme
 readme: ## Every order that README.md marks as bash, from a clean `build` folder

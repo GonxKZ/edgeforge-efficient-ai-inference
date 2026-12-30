@@ -52,6 +52,21 @@ def test_the_workflow_gives_the_order_that_is_tested_here() -> None:
     assert "steps.analyze.outputs.sarif-output }}\n        run: make findings\n" in WORKFLOWS["security.yml"]
 
 
+def test_the_main_branch_waits_for_every_job() -> None:
+    """It only asks for `required`: a job that is not in its list could fail and the change would go in."""
+    jobs = re.findall(r"^  (\w+):$", WORKFLOWS["ci.yml"].partition("\njobs:\n")[2], re.MULTILINE)
+    needs = re.findall(r"^    needs: \[(.+)\]$", WORKFLOWS["ci.yml"], re.MULTILINE)
+    assert len(needs) == 1
+    assert {*needs[0].split(", "), "required"} == set(jobs)
+
+
+def test_every_pull_request_goes_through_every_check() -> None:
+    """In ci.yml or in security.yml, which ci.yml calls. What is left of the Makefile checks nothing, or is a group."""
+    orders = set(re.findall(r"^\.PHONY: (\w+)$", (ROOT / "Makefile").read_text(encoding="utf-8"), re.MULTILINE))
+    given = set(re.findall(r"run: make (\w+)", WORKFLOWS["ci.yml"] + WORKFLOWS["security.yml"]))
+    assert orders - given == {"help", "format", "check", "security"}
+
+
 @pytest.mark.parametrize("name", sorted(WORKFLOWS))
 def test_a_step_fails_with_any_part_of_a_pipe(name: str) -> None:
     """GitHub gives bash no `pipefail` unless somebody names it."""

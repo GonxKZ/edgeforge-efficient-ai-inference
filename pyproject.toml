@@ -132,7 +132,7 @@ filterwarnings = [
   "error::pytest.PytestUnraisableExceptionWarning",
 ]
 markers = [
-  "integration: more than one component, still without downloads (CI: integration.yml)",
+  "integration: more than one component, still without downloads (CI: a job of its own)",
   "data: needs the downloaded data sets or weights (never in CI)",
   "gpu: needs CUDA (never in CI)",
 ]

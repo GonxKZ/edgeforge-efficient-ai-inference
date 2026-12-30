@@ -32,8 +32,8 @@ Los datos, el almacén y los resultados van a `.edgeforge/` y `results/`, dentro
 | `make native`, `make instructions` | las pruebas de C++ con ASan y UBSan, y con TSan, que buscan errores de memoria y de hilos; y cuántas instrucciones ejecuta lo que se cronometra | cada PR |
 | `make readme` | las órdenes del README, desde una instalación limpia | cada PR |
 | `make security` | contraseñas en el historial, código peligroso, dependencias con fallos conocidos, licencias y workflows. CodeQL solo corre en GitHub, y `make findings` decide con su informe | cada PR y una vez por semana |
-| `make image` | la imagen: se construye, contesta sin red ni privilegios y no trae fallos graves con arreglo | cada PR |
-| `make integration` | un entrenamiento reducido de cada familia y la imagen | cada noche, y si cambian `Dockerfile`, `uv.lock` o `native/` |
+| `make integration` | un entrenamiento reducido de cada familia | cada PR y cada noche |
+| `make image` | la imagen: se construye, contesta sin red ni privilegios y no trae fallos graves con arreglo | cada PR y cada noche, porque la de partida también cambia |
 
 Un PR no se fusiona hasta que pasa `required`, el último trabajo de `.github/workflows/ci.yml`, que depende de todos los demás.
 
@@ -42,7 +42,7 @@ Un PR no se fusiona hasta que pasa `required`, el último trabajo de `.github/wo
 `tests/` copia la forma de `src/edgeforge/`: lo que prueba `engines/onnxruntime/` está en `tests/engines/onnxruntime/`. El nombre de cada prueba es una frase que dice qué tiene que pasar.
 
 - **Sin marca**, una prueba corre en cada PR y no descarga nada ni necesita gráfica.
-- `integration`: junta varias piezas o tarda más. Corre por la noche.
+- `integration`: junta varias piezas o tarda más. Corre en cada PR, en un trabajo aparte.
 - `data`: necesita los datos descargados. No corre nunca en GitHub.
 - `gpu`: necesita CUDA. Tampoco.
 
