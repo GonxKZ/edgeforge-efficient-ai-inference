@@ -5,7 +5,6 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Annotated, cast
-from zipfile import BadZipFile
 
 import numpy as np
 import typer
@@ -39,8 +38,8 @@ def read(path: Path) -> dict[str, Tensor]:
         if isinstance(stored, np.lib.npyio.NpzFile):
             with stored:
                 return {name: stored[name] for name in stored}
-    except (ValueError, EOFError, BadZipFile) as error:
-        raise typer.BadParameter(f"{path} cannot be read: {error}") from error
+    except Exception as error:  # what NumPy, zipfile and its four ways of compressing raise has nothing in common
+        raise typer.BadParameter(f"{path} cannot be read: {str(error) or type(error).__name__}") from error
     raise typer.BadParameter(f"{path} has a single array without a name: save it with numpy.savez")
 
 
@@ -91,11 +90,14 @@ def register(app: typer.Typer) -> None:
         runner = registry.engine(Step(engine, dict(option(text) for text in options or ())))
         if reason := runner.refuses(opened, place, graph=graph):
             raise EngineError(f"{engine} refuses this file: {reason}")
-        with TemporaryDirectory(prefix="edgeforge-") as workdir:
-            if registry.card(PluginKind.ENGINE, engine).compiles:
-                opened = runner.prepare(opened, place, Path(workdir))
-            with closing(runner.load(opened, place, graph=graph)) as session:
-                answer = session.run(given)
+        try:
+            with TemporaryDirectory(prefix="edgeforge-") as workdir:
+                if registry.card(PluginKind.ENGINE, engine).compiles:
+                    opened = runner.prepare(opened, place, Path(workdir))
+                with closing(runner.load(opened, place, graph=graph)) as session:
+                    answer = session.run(given)
+        except Exception as error:  # the file can come from anybody, and each library has its own errors
+            raise EngineError(f"{engine} cannot run this file: {type(error).__name__}: {error}") from error
         with outputs.open("wb") as target:
             np.savez(target, allow_pickle=False, **answer)
         for name, value in answer.items():
