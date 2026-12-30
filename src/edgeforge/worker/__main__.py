@@ -7,7 +7,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TextIO, cast
 
 from edgeforge import registry, serde
@@ -23,6 +22,7 @@ from edgeforge.worker import memory
 class Prepare:
     cell: CellSpec
     store: str
+    workdir: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,8 +41,7 @@ def prepare_cell(asked: Prepare) -> str:
         raise ValueError(reason)
     key = serde.fingerprint({"compiled": spec.artifact, "engine": engine.info, "device": spec.target.device})
     if (known := recall(store, key, Artifact)) is None:
-        with TemporaryDirectory(prefix="work-", dir=store) as folder:
-            known = remember(store, key, keep(engine.prepare(artifact, spec.target.device, Path(folder)), store))
+        known = remember(store, key, keep(engine.prepare(artifact, spec.target.device, Path(asked.workdir)), store))
     return known.sha256
 
 

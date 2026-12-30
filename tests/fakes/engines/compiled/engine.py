@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import signal
 import time
 from collections.abc import Mapping
 from dataclasses import replace
@@ -25,6 +26,8 @@ class CompiledEngine(OrtEngine):
     def prepare(self, artifact: Artifact, device: Device, workdir: Path) -> Artifact:
         for file in artifact.files:
             shutil.copy2(artifact.root / file.path, workdir / file.path)
+        if self.info.versions["card"] == "broken":
+            os.kill(os.getpid(), signal.SIGKILL)
         (workdir / "card.txt").write_text(self.info.versions["card"], encoding="utf-8")
         stamp = provenance.stamp(started=time.time(), parents=(artifact.sha256,))
         files = (*artifact.files, record(workdir, "card.txt"))

@@ -145,6 +145,6 @@ Un modelo, unos datos o un archivo de configuración pueden venir de cualquiera:
 - **Rutas.** Un manifiesto no puede apuntar fuera de su carpeta, y un nombre del almacén tiene que ser un SHA-256. Una carpeta con algo que su manifiesto no nombra no se abre: un ONNX puede leer los pesos de otro archivo, y cambiarían sin que cambiara ninguna huella.
 - **Descargas.** Solo por HTTPS, también después de una redirección, con el tamaño y la huella escritos de antemano. Lo que no coincide no llega a quedarse en el disco.
 - **Configuración.** TOML y JSON entran por `serde.py`, que rechaza las claves de más y los valores que no encajan.
-- **Procesos.** Cada uno arranca con su propia carpeta temporal, que se borra aunque muera, sin las rutas de bibliotecas del sistema y sin buscar módulos en la carpeta de trabajo. Lo que una biblioteca escriba por pantalla no se mezcla con las respuestas.
+- **Procesos.** Cada uno arranca con su propia carpeta temporal, que se borra aunque muera, sin las rutas de bibliotecas del sistema y sin buscar módulos en la carpeta de trabajo. Lo que una biblioteca escriba por pantalla no se mezcla con las respuestas. Lo que está a medias se borra también con Ctrl+C y con SIGTERM, que es lo que mandan `timeout` y `docker stop`.
 
 `.semgrep/rules.yaml` convierte varias de estas normas en reglas que revisan cada cambio: prohíbe `pickle`, `torch.load` sin `weights_only=True`, dar órdenes a un intérprete de comandos y descargar sin huella.

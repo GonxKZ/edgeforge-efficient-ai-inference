@@ -1,5 +1,9 @@
 """What the program answers when the order is wrong. No failure may look like a verdict of the gate."""
 
+import os
+import signal
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -78,3 +82,36 @@ def test_fetch_says_when_there_is_nothing_to_download(edgeforge: Order) -> None:
     assert edgeforge("fetch", "synthetic").out == "synthetic has nothing to download\n"
     wrong = edgeforge("fetch", "nothing")
     assert (wrong.code, "is not one of the families" in wrong.err) == (main.FAILED, True)
+
+
+STUCK = """
+import sys, time
+from edgeforge.cli.commands import export
+from edgeforge.cli.main import main
+from edgeforge.worker import client
+
+def never(*_):
+    with client._Process():
+        print("ready", flush=True)
+        time.sleep(600)
+
+client.COMMAND = (sys.executable, "-c", "import time; time.sleep(600)")
+export.made = never
+main()
+"""
+
+
+def test_a_program_that_is_told_to_end_leaves_nothing_behind(tmp_path: Path) -> None:
+    """`timeout` and `docker stop` send SIGTERM. The second one gives ten seconds, and a busy engine can need more."""
+    temporary, store = tmp_path / "temporary", tmp_path / "store"
+    temporary.mkdir()
+    given = os.environ | {"TMPDIR": str(temporary), "EDGEFORGE_STORE": str(store)}
+    order = (sys.executable, "-c", STUCK, "export", str(SPEC), "int8", str(tmp_path / "new"))
+    with subprocess.Popen(order, env=given, stdout=subprocess.PIPE, text=True) as process:
+        assert process.stdout is not None
+        assert process.stdout.readline() == "ready\n"
+        assert len([*temporary.iterdir(), *store.iterdir()]) == 2
+        for _ in range(2):  # as `timeout` does: one to the program, and one to its group
+            process.terminate()
+        assert process.wait(timeout=30) == 128 + signal.SIGTERM
+    assert [*temporary.iterdir(), *store.iterdir()] == []

@@ -3,10 +3,12 @@
 import importlib
 import logging
 import os
+import signal
 import sys
 import tempfile
 import traceback
 from tempfile import TemporaryDirectory
+from types import FrameType
 from typing import Any, cast
 
 import typer
@@ -43,9 +45,16 @@ def _run() -> int:
     return FAILED
 
 
+def _stop(number: int, frame: FrameType | None) -> None:
+    """End as with Ctrl+C, so that what is half done is deleted. `timeout` can send the signal twice."""
+    signal.signal(number, signal.SIG_IGN)
+    sys.exit(128 + number)
+
+
 def main() -> None:
     logging.basicConfig(format="%(message)s")  # to stderr: stdout only has answers
     logging.getLogger("edgeforge").setLevel(logging.INFO)
+    signal.signal(signal.SIGTERM, _stop)
     with TemporaryDirectory(prefix="edgeforge-") as folder:
         # What a library leaves in the temporary folder goes away too: PyTorch makes one with the name of the user.
         os.environ["TMPDIR"] = tempfile.tempdir = folder

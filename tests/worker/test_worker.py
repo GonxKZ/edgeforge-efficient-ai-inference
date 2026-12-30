@@ -182,6 +182,17 @@ def test_an_engine_compiles_once_for_each_card(
     assert prepare(cell(plain, "compiled"), store=store) != ready
 
 
+@pytest.mark.usefixtures("fake_engines")
+def test_an_engine_that_dies_while_it_compiles_leaves_nothing_in_the_store(
+    plain: Artifact, store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = set(store.iterdir())
+    monkeypatch.setenv("CARD", "broken")
+    with pytest.raises(WorkerDied, match="exit code -9 during 'prepare'"):
+        prepare(cell(plain, "compiled"), store=store)
+    assert set(store.iterdir()) == before
+
+
 def test_the_process_starts_with_a_clean_environment(
     plain: Artifact,
     store: Path,

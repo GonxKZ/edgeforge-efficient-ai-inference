@@ -67,23 +67,28 @@ class _Process:
     def __exit__(
         self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
     ) -> None:
-        """Closing its input ends the process; one that does not end in a minute is killed."""
+        """Closing its input ends the process. One that is busy is killed: after a minute, or now if we have to end."""
+        patience = 60 if error is None or isinstance(error, Exception) else 1
         with self._scratch:
             for pipe in (self._process.stdin, self._process.stdout):
                 if pipe is not None:
                     with suppress(BrokenPipeError):  # it died with a request on its way
                         pipe.close()
             try:
-                self._process.wait(timeout=60)
+                self._process.wait(timeout=patience)
             except subprocess.TimeoutExpired:
                 self._process.kill()
                 self._process.wait()
 
 
 def prepare(cell: CellSpec, *, store: Path) -> str:
-    """Let the engine compile the file in a process of its own, once per machine; return the sha256 to open."""
-    with _Process() as process:
-        return process.call("prepare", {"cell": serde.plain(cell), "store": str(store.resolve())}, str)
+    """Let the engine compile the file in a process of its own, once per machine; return the sha256 to open.
+
+    The folder where it works is of this side: an engine that dies, or that is killed, deletes nothing.
+    """
+    root = store.resolve()
+    with TemporaryDirectory(prefix="work-", dir=root) as workdir, _Process() as process:
+        return process.call("prepare", {"cell": serde.plain(cell), "store": str(root), "workdir": workdir}, str)
 
 
 class WorkerClient(_Process):
@@ -97,6 +102,6 @@ class WorkerClient(_Process):
         arguments: dict[str, Json] = {"cell": serde.plain(cell), "store": str(store.resolve()), "ready": ready}
         try:
             self.opened = self.call("open", {**arguments, "trace": trace}, Opened)
-        except BaseException:
-            self.__exit__(None, None, None)  # nobody else has this process yet
+        except BaseException as error:
+            self.__exit__(type(error), error, error.__traceback__)  # nobody else has this process yet
             raise
